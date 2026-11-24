@@ -1,0 +1,163 @@
+<section class="page">
+  <header class="page-header">
+    <div>
+      <h1>Uptime ve Bildirimler</h1>
+      <div class="subtitle">
+        Siteler arka planda düzenli kontrol edilir · Son kontrol: {{ overview()?.lastCheckedAtUtc | timeAgo }}
+      </div>
+    </div>
+  </header>
+
+  @if (loading()) {
+    <mat-progress-bar mode="indeterminate" aria-label="Yükleniyor" />
+  }
+
+  <!-- KPIs -->
+  <div class="kpis">
+    <div class="panel kpi">
+      <span class="kpi-title">İzlenen site</span>
+      <span class="kpi-value">{{ overview()?.monitoredSites ?? '—' }}</span>
+      <span class="kpi-caption">
+        <span class="good">{{ overview()?.up ?? 0 }} çalışıyor</span> ·
+        <span [class.bad]="(overview()?.down ?? 0) > 0">{{ overview()?.down ?? 0 }} erişilemiyor</span>
+      </span>
+    </div>
+    <div class="panel kpi">
+      <span class="kpi-title">Uptime (30 gün)</span>
+      <span class="kpi-value" [class]="'kpi-value ' + uptimeClass(overview()?.uptime30dPercent ?? null)">{{ percent(overview()?.uptime30dPercent) }}</span>
+      <span class="kpi-caption">tüm sitelerin ortalaması</span>
+    </div>
+    <div class="panel kpi">
+      <span class="kpi-title">Ortalama yanıt (24 sa)</span>
+      <span class="kpi-value">{{ overview()?.averageResponseMs24h ?? '—' }}<small> ms</small></span>
+      <span class="kpi-caption">başarılı kontroller</span>
+    </div>
+    <div class="panel kpi">
+      <span class="kpi-title">Açık kesinti</span>
+      <span class="kpi-value" [class.bad]="(overview()?.openIncidents ?? 0) > 0">{{ overview()?.openIncidents ?? '—' }}</span>
+      <span class="kpi-caption">bildirim: Sahip ve Yöneticilere e-posta</span>
+    </div>
+    <div class="panel kpi">
+      <span class="kpi-title">SSL uyarısı</span>
+      <span class="kpi-value" [class.warn]="(overview()?.sslExpiringWithin30Days ?? 0) > 0" [class.bad]="(overview()?.sslInvalid ?? 0) > 0">
+        {{ (overview()?.sslExpiringWithin30Days ?? 0) + (overview()?.sslInvalid ?? 0) }}
+      </span>
+      <span class="kpi-caption">30 gün içinde bitecek veya geçersiz</span>
+    </div>
+  </div>
+
+  @if (!loading() && sites().length === 0) {
+    <div class="panel empty">
+      <app-icon name="pulse" />
+      <p>Henüz izlenen site yok. Aktif durumdaki web siteleri bir dakika içinde otomatik olarak izlemeye alınır.</p>
+      <a mat-stroked-button routerLink="/websites">Web sitelerine git</a>
+    </div>
+  } @else {
+    <div class="layout">
+      <!-- Site list -->
+      <div class="panel sites">
+        <h2 class="panel-title">Siteler</h2>
+        <ul>
+          @for (site of sites(); track site.websiteId) {
+            <li>
+              <button type="button" class="site" [class.selected]="site.websiteId === selectedId()" (click)="select(site.websiteId)">
+                <span class="dot" [class]="'dot ' + site.state.toLowerCase()" [attr.aria-label]="stateLabels[site.state]"></span>
+                <span class="main">
+                  <span class="name">{{ site.name }}</span>
+                  <span class="host">{{ site.host }}</span>
+                </span>
+                <span class="metric" matTooltip="Son yanıt süresi">{{ site.lastResponseTimeMs ?? '—' }}<small> ms</small></span>
+                <span class="metric" [class]="'metric ' + uptimeClass(site.uptime30dPercent)" matTooltip="Uptime (30 gün)">{{ percent(site.uptime30dPercent, 1) }}</span>
+              </button>
+            </li>
+          }
+        </ul>
+      </div>
+
+      <!-- Detail -->
+      @if (selected(); as site) {
+        <div class="detail">
+          <div class="panel">
+            <div class="detail-head">
+              <div>
+                <h2 class="panel-title">
+                  <span class="dot" [class]="'dot ' + site.state.toLowerCase()"></span>
+                  {{ site.name }} · {{ stateLabels[site.state] }}
+                </h2>
+                <a class="host-link" [href]="site.url" target="_blank" rel="noopener noreferrer">{{ site.url }} <app-icon name="external" /></a>
+              </div>
+              @if (auth.canEdit()) {
+                <button mat-stroked-button type="button" [disabled]="checking() === site.websiteId" (click)="checkNow(site, $event)">
+                  {{ checking() === site.websiteId ? 'Kontrol ediliyor…' : 'Şimdi kontrol et' }}
+                </button>
+              }
+            </div>
+
+            @if (site.openIncident; as incident) {
+              <div class="incident" role="alert">
+                <strong>Kesinti devam ediyor</strong> · {{ incident.startedAtUtc | timeAgo }} başladı
+                <p><b>Olası neden:</b> {{ incident.cause }}</p>
+                <p><b>Önerilen çözüm:</b> {{ incident.recommendation }}</p>
+              </div>
+            }
+
+            <dl class="facts">
+              <div><dt>HTTP durumu</dt><dd>{{ site.lastHttpStatus ?? failureLabels[site.lastFailure] }}</dd></div>
+              <div><dt>Son yanıt</dt><dd>{{ site.lastResponseTimeMs ?? '—' }} ms</dd></div>
+              <div><dt>Uptime 24 sa</dt><dd [class]="uptimeClass(site.uptime24hPercent)">{{ percent(site.uptime24hPercent) }}</dd></div>
+              <div><dt>Uptime 30 gün</dt><dd [class]="uptimeClass(site.uptime30dPercent)">{{ percent(site.uptime30dPercent) }}</dd></div>
+              <div><dt>Son kontrol</dt><dd>{{ site.lastCheckedAtUtc | timeAgo }}</dd></div>
+              <div>
+                <dt>SSL sertifikası</dt>
+                <dd [class]="sslClass(site)">
+                  @if (site.sslDaysRemaining !== null) {
+                    {{ site.sslDaysRemaining }} gün kaldı
+                  } @else if (site.url.startsWith('http://')) {
+                    HTTPS yok
+                  } @else {
+                    —
+                  }
+                </dd>
+              </div>
+              <div><dt>Sertifika sağlayıcı</dt><dd>{{ site.sslIssuer ?? '—' }}</dd></div>
+              <div><dt>TLS</dt><dd>{{ site.sslProtocol ?? '—' }}</dd></div>
+            </dl>
+          </div>
+
+          <div class="panel">
+            <div class="detail-head">
+              <h2 class="panel-title">Yanıt süresi</h2>
+              <mat-button-toggle-group [value]="hours()" (change)="setHours($event.value)" aria-label="Zaman aralığı" hideSingleSelectionIndicator>
+                <mat-button-toggle [value]="24">24 sa</mat-button-toggle>
+                <mat-button-toggle [value]="168">7 gün</mat-button-toggle>
+                <mat-button-toggle [value]="720">30 gün</mat-button-toggle>
+              </mat-button-toggle-group>
+            </div>
+            @if (points().length > 0) {
+              <app-response-time-chart [points]="points()" [label]="site.name + ' yanıt süresi'" />
+            } @else {
+              <p class="muted">Bu aralıkta henüz kontrol sonucu yok.</p>
+            }
+          </div>
+
+          <div class="panel">
+            <h2 class="panel-title">Kesinti geçmişi</h2>
+            @if (incidents().length === 0) {
+              <p class="muted">Kayıtlı kesinti yok.</p>
+            } @else {
+              <ul class="incidents">
+                @for (incident of incidents(); track incident.id) {
+                  <li>
+                    <span class="status-chip" [class.inactive]="incident.resolvedAtUtc">{{ incident.resolvedAtUtc ? 'Çözüldü' : 'Devam ediyor' }}</span>
+                    <span>{{ incident.startedAtUtc | date: 'dd.MM.yyyy HH:mm' }} · {{ duration(incident) }}</span>
+                    <span class="muted">{{ incident.cause }}</span>
+                  </li>
+                }
+              </ul>
+            }
+          </div>
+        </div>
+      }
+    </div>
+  }
+</section>

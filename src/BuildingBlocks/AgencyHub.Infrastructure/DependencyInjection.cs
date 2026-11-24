@@ -1,3 +1,6 @@
+using AgencyHub.Infrastructure.NameResolution;
+using AgencyHub.Infrastructure.Email;
+using AgencyHub.Infrastructure.Outbound;
 using AgencyHub.Infrastructure.Persistence.Interceptors;
 using AgencyHub.Infrastructure.Tenancy;
 using AgencyHub.SharedKernel.Tenancy;
@@ -24,6 +27,41 @@ public static class DependencyInjection
         services.AddScoped<TenantSaveChangesInterceptor>();
         services.AddScoped<AuditableEntityInterceptor>();
 
+        return services;
+    }
+
+    /// <summary>
+    /// Registers the SSRF-safe outbound stack (address policy, connector, HTTP client, TLS probe).
+    /// Hosts that call user-supplied URLs (the Worker) must use these and never a plain HttpClient.
+    /// </summary>
+    public static IServiceCollection AddOutboundAccess(this IServiceCollection services)
+    {
+        services.AddOptions<OutboundOptions>().BindConfiguration(OutboundOptions.SectionName);
+        services.TryAddSingleton<IOutboundAddressPolicy, PublicInternetAddressPolicy>();
+        services.TryAddSingleton<OutboundConnector>();
+        services.TryAddSingleton<SafeHttpClient>();
+        services.TryAddSingleton<TlsCertificateProbe>();
+        services.AddOptions<TrustedApiOptions>().BindConfiguration(TrustedApiOptions.SectionName);
+        services.TryAddSingleton<TrustedApiClient>();
+        services.AddOptions<WebhookOptions>().BindConfiguration(WebhookOptions.SectionName);
+        services.TryAddSingleton<WebhookClient>();
+        services.AddOptions<DnsOptions>().BindConfiguration(DnsOptions.SectionName);
+        services.TryAddSingleton<IDnsRecordResolver, DnsRecordResolver>();
+        return services;
+    }
+
+    /// <summary>Claude access for the AI advisor. Without Ai:AnthropicApiKey the generator reports "not configured".</summary>
+    public static IServiceCollection AddAi(this IServiceCollection services)
+    {
+        services.AddOptions<Ai.AiOptions>().BindConfiguration(Ai.AiOptions.SectionName);
+        services.TryAddSingleton<Ai.IAiTextGenerator, Ai.ClaudeTextGenerator>();
+        return services;
+    }
+
+    public static IServiceCollection AddEmail(this IServiceCollection services)
+    {
+        services.AddOptions<EmailOptions>().BindConfiguration(EmailOptions.SectionName);
+        services.TryAddSingleton<IEmailSender, SmtpEmailSender>();
         return services;
     }
 

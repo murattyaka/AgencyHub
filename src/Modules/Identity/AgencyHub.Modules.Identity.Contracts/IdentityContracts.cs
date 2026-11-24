@@ -30,6 +30,36 @@ public static class AuthorizationPolicies
     public const string AgencyAdmin = "AgencyAdmin";
 }
 
+public sealed record AgencyMemberContact(Guid UserId, string Email, string DisplayName, AgencyRole Role);
+
+/// <summary>Read-only member queries for other modules (e.g. notification recipients). Tenant-scoped.</summary>
+public interface IAgencyMemberDirectory
+{
+    /// <summary>Active Owner and Admin members of the current agency.</summary>
+    Task<IReadOnlyList<AgencyMemberContact>> GetAdministratorsAsync(CancellationToken cancellationToken);
+
+    /// <summary>All active members of the current agency (e.g. task assignees).</summary>
+    Task<IReadOnlyList<AgencyMemberContact>> GetActiveMembersAsync(CancellationToken cancellationToken);
+}
+
+/// <summary>
+/// Name of the current agency, for texts such as invitation e-mails. Implemented by the Agency module
+/// (dependency inversion: Identity must not reference Agency, which already depends on Identity contracts).
+/// </summary>
+/// <summary>
+/// Platform-level list of active agencies for Worker jobs that run per agency (implemented by the Agency module).
+/// Returns ids only; callers set the tenant before touching agency data.
+/// </summary>
+public interface IActiveAgencyDirectory
+{
+    Task<IReadOnlyList<Guid>> ListActiveAgencyIdsAsync(CancellationToken cancellationToken);
+}
+
+public interface IAgencyNameProvider
+{
+    Task<string?> GetCurrentAgencyNameAsync(CancellationToken cancellationToken);
+}
+
 public sealed record CreateAgencyUserRequest(string Email, string DisplayName, string Password, AgencyRole Role);
 
 /// <summary>

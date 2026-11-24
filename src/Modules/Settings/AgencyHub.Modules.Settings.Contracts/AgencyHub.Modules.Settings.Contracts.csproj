@@ -1,0 +1,3 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Public surface of the Settings module: setting keys and a reader for other modules (ADR-048). -->
+</Project>

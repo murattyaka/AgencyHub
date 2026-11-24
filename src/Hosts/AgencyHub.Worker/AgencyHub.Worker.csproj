@@ -1,7 +1,31 @@
-﻿<Project Sdk="Microsoft.NET.Sdk.Worker">
+<Project Sdk="Microsoft.NET.Sdk.Worker">
   <PropertyGroup>
     <UserSecretsId>agencyhub-worker-2419e142-c7cf-49c2-b95d-dccd1ac67b66</UserSecretsId>
   </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\BuildingBlocks\AgencyHub.Infrastructure\AgencyHub.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Modules\Identity\AgencyHub.Modules.Identity\AgencyHub.Modules.Identity.csproj" />
+    <ProjectReference Include="..\..\Modules\Agency\AgencyHub.Modules.Agency\AgencyHub.Modules.Agency.csproj" />
+    <ProjectReference Include="..\..\Modules\Client\AgencyHub.Modules.Client\AgencyHub.Modules.Client.csproj" />
+    <ProjectReference Include="..\..\Modules\Project\AgencyHub.Modules.Project\AgencyHub.Modules.Project.csproj" />
+    <ProjectReference Include="..\..\Modules\Website\AgencyHub.Modules.Website\AgencyHub.Modules.Website.csproj" />
+    <ProjectReference Include="..\..\Modules\Actions\AgencyHub.Modules.Actions\AgencyHub.Modules.Actions.csproj" />
+    <ProjectReference Include="..\..\Modules\Automation\AgencyHub.Modules.Automation\AgencyHub.Modules.Automation.csproj" />
+    <ProjectReference Include="..\..\Modules\Customization\AgencyHub.Modules.Customization\AgencyHub.Modules.Customization.csproj" />
+    <ProjectReference Include="..\..\Modules\Settings\AgencyHub.Modules.Settings\AgencyHub.Modules.Settings.csproj" />
+    <ProjectReference Include="..\..\Modules\Work\AgencyHub.Modules.Work\AgencyHub.Modules.Work.csproj" />
+    <ProjectReference Include="..\..\Modules\Monitoring\AgencyHub.Modules.Monitoring\AgencyHub.Modules.Monitoring.csproj" />
+    <ProjectReference Include="..\..\Modules\Seo\AgencyHub.Modules.Seo\AgencyHub.Modules.Seo.csproj" />
+    <ProjectReference Include="..\..\Modules\Security\AgencyHub.Modules.Security\AgencyHub.Modules.Security.csproj" />
+    <ProjectReference Include="..\..\Modules\Integrations\AgencyHub.Modules.Integrations\AgencyHub.Modules.Integrations.csproj" />
+    <ProjectReference Include="..\..\Modules\Domains\AgencyHub.Modules.Domains\AgencyHub.Modules.Domains.csproj" />
+    <ProjectReference Include="..\..\Modules\Insights\AgencyHub.Modules.Insights\AgencyHub.Modules.Insights.csproj" />
+    <ProjectReference Include="..\..\Modules\Traffic\AgencyHub.Modules.Traffic\AgencyHub.Modules.Traffic.csproj" />
+    <ProjectReference Include="..\..\Modules\Performance\AgencyHub.Modules.Performance\AgencyHub.Modules.Performance.csproj" />
+    <ProjectReference Include="..\..\Modules\Finance\AgencyHub.Modules.Finance\AgencyHub.Modules.Finance.csproj" />
+    <ProjectReference Include="..\..\Modules\Crm\AgencyHub.Modules.Crm\AgencyHub.Modules.Crm.csproj" />
+    <ProjectReference Include="..\..\Modules\Sales\AgencyHub.Modules.Sales\AgencyHub.Modules.Sales.csproj" />
+  </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.Extensions.Hosting" />
     <PackageReference Include="Microsoft.Extensions.Hosting.WindowsServices" />
@@ -11,4 +35,3 @@
     <PackageReference Include="Serilog.Sinks.File" />
   </ItemGroup>
 </Project>
-

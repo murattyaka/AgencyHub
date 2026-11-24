@@ -45,6 +45,42 @@ internal sealed class UpdateAgencyRequestValidator : AbstractValidator<UpdateAge
     }
 }
 
+/// <summary>SECURITY REVIEWED: platform read of agency ids and status only (Agency is the tenant root, not tenant-owned).</summary>
+internal sealed class ActiveAgencyDirectory : IActiveAgencyDirectory
+{
+    private readonly AgencyModuleDbContext _db;
+
+    public ActiveAgencyDirectory(AgencyModuleDbContext db)
+    {
+        _db = db;
+    }
+
+    public async Task<IReadOnlyList<Guid>> ListActiveAgencyIdsAsync(CancellationToken cancellationToken) =>
+        await _db.Agencies.AsNoTracking().Where(a => a.Status == Domain.AgencyStatus.Active).OrderBy(a => a.Id).Select(a => a.Id).ToListAsync(cancellationToken);
+}
+
+internal sealed class AgencyNameProvider : IAgencyNameProvider
+{
+    private readonly AgencyModuleDbContext _db;
+    private readonly ITenantContext _tenantContext;
+
+    public AgencyNameProvider(AgencyModuleDbContext db, ITenantContext tenantContext)
+    {
+        _db = db;
+        _tenantContext = tenantContext;
+    }
+
+    public async Task<string?> GetCurrentAgencyNameAsync(CancellationToken cancellationToken)
+    {
+        if (_tenantContext.AgencyId is not { } agencyId)
+        {
+            return null;
+        }
+
+        return await _db.Agencies.AsNoTracking().Where(a => a.Id == agencyId).Select(a => a.Name).SingleOrDefaultAsync(cancellationToken);
+    }
+}
+
 internal sealed partial class AgencyService
 {
     private readonly AgencyModuleDbContext _db;

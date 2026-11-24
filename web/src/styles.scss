@@ -1,0 +1,225 @@
+@use '@angular/material' as mat;
+
+// Material 3 theme driven by the CSS `color-scheme` property: dark by default (dashboard design),
+// light when <html> has the `theme-light` class (ThemeService). System font stack only: no external
+// font or CDN requests (CSP: self).
+html {
+  color-scheme: dark;
+
+  @include mat.theme((
+    color: (
+      primary: mat.$azure-palette,
+      tertiary: mat.$green-palette,
+      theme-type: color-scheme,
+    ),
+    typography: (
+      plain-family: 'Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif',
+      brand-family: 'Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif',
+    ),
+    density: -1,
+  ));
+
+  // Navy surfaces of the design in dark mode; neutral surfaces in light mode.
+  @include mat.theme-overrides((
+    surface: light-dark(#f6f8fc, #0a1324),
+    surface-container-lowest: light-dark(#ffffff, #08101f),
+    surface-container-low: light-dark(#eef2f9, #0e1a2f),
+    surface-container: light-dark(#e9eef7, #111e36),
+    surface-container-high: light-dark(#e2e8f3, #15233f),
+    surface-container-highest: light-dark(#dbe2ef, #1a2a4a),
+    outline-variant: light-dark(#d5dcea, #1f3054),
+  ));
+
+  &.theme-light {
+    color-scheme: light;
+  }
+}
+
+:root {
+  --ah-bg: var(--mat-sys-surface);
+  --ah-sidebar: var(--mat-sys-surface-container-lowest);
+  --ah-card: var(--mat-sys-surface-container-low);
+  --ah-card-hover: var(--mat-sys-surface-container);
+  --ah-on-surface: var(--mat-sys-on-surface);
+  --ah-muted: var(--mat-sys-on-surface-variant);
+  --ah-outline: var(--mat-sys-outline-variant);
+  --ah-primary: var(--mat-sys-primary);
+  --ah-error: var(--mat-sys-error);
+
+  // Status colours (scores, health). Same hue family in both themes, tuned for contrast.
+  --ah-good: light-dark(#13804b, #34d17a);
+  --ah-warn: light-dark(#b25e00, #f5a524);
+  --ah-bad: light-dark(#c62828, #ff5d5d);
+  --ah-idle: light-dark(#94a3b8, #4b5d80);
+
+  --ah-gap: 16px;
+  --ah-radius: 14px;
+
+  // Backwards-compatible aliases used by the list pages.
+  --ah-surface: var(--ah-bg);
+  --ah-surface-container: var(--ah-card);
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--ah-bg);
+  color: var(--ah-on-surface);
+  font: var(--mat-sys-body-medium);
+}
+
+h1,
+h2,
+h3 {
+  margin: 0;
+}
+
+a {
+  color: var(--ah-primary);
+}
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ah-gap);
+  padding: 24px;
+  max-width: 1400px;
+  margin: 0 auto;
+  box-sizing: border-box;
+  width: 100%;
+
+  @media (max-width: 600px) {
+    padding: 16px;
+  }
+}
+
+.page-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ah-gap);
+  flex-wrap: wrap;
+
+  h1 {
+    font: var(--mat-sys-headline-small);
+  }
+
+  .subtitle {
+    color: var(--ah-muted);
+    font: var(--mat-sys-body-small);
+    margin-top: 2px;
+  }
+}
+
+// Dashboard-style card.
+.panel {
+  background: var(--ah-card);
+  border: 1px solid var(--ah-outline);
+  border-radius: var(--ah-radius);
+  padding: 18px;
+  box-sizing: border-box;
+  min-width: 0;
+
+  > h2,
+  .panel-title {
+    font: var(--mat-sys-title-small);
+    margin: 0 0 12px;
+  }
+}
+
+.toolbar-row {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  align-items: center;
+
+  mat-form-field {
+    flex: 1 1 220px;
+    max-width: 360px;
+  }
+}
+
+.table-card {
+  border: 1px solid var(--ah-outline);
+  border-radius: var(--ah-radius);
+  overflow: auto;
+  background: var(--ah-card);
+
+  table {
+    width: 100%;
+    background: transparent;
+  }
+
+  .mat-mdc-paginator {
+    background: transparent;
+  }
+
+  .actions-cell {
+    text-align: right;
+    white-space: nowrap;
+    width: 1%;
+  }
+}
+
+.empty-state {
+  padding: 48px 16px;
+  text-align: center;
+  color: var(--ah-muted);
+}
+
+.muted {
+  color: var(--ah-muted);
+}
+
+.form-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: min(480px, 80vw);
+
+  mat-form-field {
+    width: 100%;
+  }
+}
+
+.form-error {
+  color: var(--ah-error);
+  margin: 0 0 8px;
+}
+
+.status-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font: var(--mat-sys-label-medium);
+  background: color-mix(in srgb, var(--ah-good) 16%, transparent);
+  color: var(--ah-good);
+
+  &::before {
+    content: '';
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+
+  &.inactive {
+    background: color-mix(in srgb, var(--ah-idle) 18%, transparent);
+    color: var(--ah-muted);
+  }
+
+  &.soon {
+    background: color-mix(in srgb, var(--ah-primary) 16%, transparent);
+    color: var(--ah-primary);
+
+    &::before {
+      display: none;
+    }
+  }
+}

@@ -1,5 +1,7 @@
 using System.Globalization;
 using System.Threading.RateLimiting;
+using AgencyHub.Modules.Automation;
+using AgencyHub.Modules.Customization;
 using AgencyHub.Modules.Identity;
 using Microsoft.AspNetCore.RateLimiting;
 
@@ -7,8 +9,11 @@ namespace AgencyHub.Api.Security;
 
 internal static class RateLimitPolicies
 {
-    /// <summary>Strict policy for login, refresh and logout (brute-force protection).</summary>
+    /// <summary>Strict policy for login and agency registration (password brute-force protection).</summary>
     public const string Authentication = IdentityModule.AuthenticationRateLimitPolicy;
+
+    /// <summary>Wider policy for refresh and logout (several tabs / users behind one IP).</summary>
+    public const string TokenRefresh = IdentityModule.TokenRefreshRateLimitPolicy;
 
     public static IServiceCollection AddApiRateLimiting(this IServiceCollection services)
     {
@@ -19,6 +24,7 @@ internal static class RateLimitPolicies
         {
             var globalPermitLimit = configuration.GetValue("RateLimiting:GlobalPermitLimitPerMinute", 300);
             var authenticationPermitLimit = configuration.GetValue("RateLimiting:AuthenticationPermitLimitPerMinute", 5);
+            var tokenRefreshPermitLimit = configuration.GetValue("RateLimiting:TokenRefreshPermitLimitPerMinute", 30);
 
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
             options.OnRejected = (context, _) =>
@@ -42,6 +48,25 @@ internal static class RateLimitPolicies
                 RateLimitPartition.GetFixedWindowLimiter(
                     ClientKey(context),
                     _ => new FixedWindowRateLimiterOptions { PermitLimit = authenticationPermitLimit, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+
+            options.AddPolicy(TokenRefresh, context =>
+                RateLimitPartition.GetFixedWindowLimiter(
+                    ClientKey(context),
+                    _ => new FixedWindowRateLimiterOptions { PermitLimit = tokenRefreshPermitLimit, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+
+            // Inbound workflow webhooks (anonymous, token header): per caller IP; the engine adds a per-workflow hourly cap.
+            var webhookPermitLimit = configuration.GetValue("RateLimiting:WebhookPermitLimitPerMinute", 60);
+            options.AddPolicy(AutomationModule.WebhookRateLimitPolicy, context =>
+                RateLimitPartition.GetFixedWindowLimiter(
+                    ClientKey(context),
+                    _ => new FixedWindowRateLimiterOptions { PermitLimit = webhookPermitLimit, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+
+            // Public forms (anonymous): per visitor IP; the service adds a per-form hourly cap.
+            var publicFormPermitLimit = configuration.GetValue("RateLimiting:PublicFormPermitLimitPerMinute", 20);
+            options.AddPolicy(CustomizationModule.PublicFormRateLimitPolicy, context =>
+                RateLimitPartition.GetFixedWindowLimiter(
+                    ClientKey(context),
+                    _ => new FixedWindowRateLimiterOptions { PermitLimit = publicFormPermitLimit, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
         });
 
         return services;

@@ -1,0 +1,120 @@
+.kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.kpi {
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1px solid var(--ah-border, rgba(127, 127, 127, 0.25));
+  min-width: 0;
+}
+.kpi .n {
+  font-size: 1.35rem;
+  font-weight: 600;
+  display: block;
+  overflow-wrap: anywhere;
+}
+.kpi .l {
+  color: var(--ah-muted);
+  font-size: 0.85rem;
+}
+.kpi.warn .n {
+  color: var(--ah-danger, #c62828);
+}
+.toolbar-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+.subnav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 16px;
+}
+.subnav a {
+  padding: 6px 14px;
+  border-radius: 999px;
+  text-decoration: none;
+  color: inherit;
+  border: 1px solid var(--ah-border, rgba(127, 127, 127, 0.25));
+}
+.subnav a.active {
+  background: var(--ah-primary, #2457e6);
+  border-color: var(--ah-primary, #2457e6);
+  color: #fff;
+}
+.chip {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  background: var(--ah-surface-2, rgba(127, 127, 127, 0.12));
+}
+.chip.Won,
+.chip.Converted {
+  background: rgba(46, 125, 50, 0.15);
+  color: #2e7d32;
+}
+.chip.Lost {
+  background: rgba(198, 40, 40, 0.12);
+  color: #c62828;
+}
+.overdue {
+  color: var(--ah-danger, #c62828);
+  font-weight: 600;
+}
+.muted {
+  color: var(--ah-muted);
+}
+.timeline {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.timeline li {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  border-left: 3px solid var(--ah-border, rgba(127, 127, 127, 0.3));
+  padding-left: 10px;
+}
+.timeline li.done {
+  border-left-color: #2e7d32;
+}
+.timeline li.late {
+  border-left-color: var(--ah-danger, #c62828);
+}
+.timeline .grow {
+  flex: 1;
+  min-width: 0;
+}
+.timeline .subject {
+  font-weight: 600;
+}
+.timeline .body {
+  white-space: pre-line;
+  font-size: 0.875rem;
+  margin-top: 2px;
+}
+.timeline .meta {
+  color: var(--ah-muted);
+  font-size: 0.78rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+.timeline .meta a {
+  color: inherit;
+}
+.empty-state {
+  padding: 16px;
+  color: var(--ah-muted);
+}

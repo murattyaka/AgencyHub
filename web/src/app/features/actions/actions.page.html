@@ -1,0 +1,106 @@
+<section class="page">
+  <header class="page-header">
+    <div>
+      <h1>Aksiyon Merkezi</h1>
+      <div class="subtitle">Analizlerin bulduğu sorunlar, önem sırasına göre yapılacak işler olarak listelenir. Düzelen sorunlar bir sonraki kontrolde otomatik kapanır.</div>
+    </div>
+  </header>
+
+  <div class="severity-row">
+    <button type="button" class="panel sev all" [class.active]="list.filter().severity === null" (click)="setFilter({ severity: null })">
+      <span class="count">{{ summary()?.open ?? '—' }}</span><span>Açık aksiyon</span>
+    </button>
+    <button type="button" class="panel sev critical" [class.active]="list.filter().severity === 'Critical'" (click)="setFilter({ severity: 'Critical' })">
+      <span class="count">{{ summary()?.critical ?? '—' }}</span><span>Kritik</span>
+    </button>
+    <button type="button" class="panel sev high" [class.active]="list.filter().severity === 'High'" (click)="setFilter({ severity: 'High' })">
+      <span class="count">{{ summary()?.high ?? '—' }}</span><span>Yüksek</span>
+    </button>
+    <button type="button" class="panel sev medium" [class.active]="list.filter().severity === 'Medium'" (click)="setFilter({ severity: 'Medium' })">
+      <span class="count">{{ summary()?.medium ?? '—' }}</span><span>Orta</span>
+    </button>
+    <button type="button" class="panel sev low" [class.active]="list.filter().severity === 'Low'" (click)="setFilter({ severity: 'Low' })">
+      <span class="count">{{ summary()?.low ?? '—' }}</span><span>Düşük</span>
+    </button>
+  </div>
+
+  <div class="toolbar-row">
+    <mat-button-toggle-group [value]="list.filter().view" (change)="setFilter({ view: $event.value })" aria-label="Görünüm" hideSingleSelectionIndicator>
+      <mat-button-toggle value="open">Açık olanlar</mat-button-toggle>
+      <mat-button-toggle value="all">Tümü (geçmiş dahil)</mat-button-toggle>
+    </mat-button-toggle-group>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>Web sitesi</mat-label>
+      <mat-select [value]="list.filter().websiteId" (valueChange)="setFilter({ websiteId: $event })">
+        <mat-option [value]="null">Tümü</mat-option>
+        @for (site of websites.items(); track site.id) {
+          <mat-option [value]="site.id">{{ site.name }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+  </div>
+
+  @if (list.loading()) {
+    <mat-progress-bar mode="indeterminate" aria-label="Yükleniyor" />
+  }
+
+  @if (list.result()?.totalCount === 0 && !list.loading()) {
+    <div class="panel empty">
+      <p>Bu kriterlere uyan aksiyon yok.</p>
+      <p class="muted">Yeni bulgular, siteler izlendikçe otomatik olarak burada görünür.</p>
+    </div>
+  }
+
+  <ul class="actions">
+    @for (action of list.result()?.items ?? []; track action.id) {
+      <li class="panel action" [class]="'panel action ' + action.severity.toLowerCase()" [class.closed]="action.status === 'Resolved' || action.status === 'Dismissed'">
+        <div class="head">
+          <span class="severity" [class]="'severity ' + action.severity.toLowerCase()">{{ severityLabels[action.severity] }}</span>
+          <h2>{{ action.title }}</h2>
+          <span class="meta">{{ websites.nameOf(action.websiteId) }} · {{ sourceLabel(action.source) }}</span>
+        </div>
+
+        <p class="evidence"><b>Tespit:</b> {{ action.evidence }}</p>
+        <p class="recommendation"><b>Öneri:</b> {{ action.recommendation }}</p>
+
+        <div class="foot">
+          <span class="muted">
+            İlk tespit {{ action.firstDetectedAtUtc | date: 'dd.MM.yyyy HH:mm' }} · son {{ action.lastDetectedAtUtc | timeAgo }}
+            @if (action.estimatedEffort) {
+              · Tahmini süre: {{ action.estimatedEffort }}
+            }
+            @if (action.resolvedAutomatically && action.resolvedAtUtc) {
+              · Yeniden analizde düzeldiği görüldü ({{ action.resolvedAtUtc | timeAgo }})
+            }
+          </span>
+
+          @if (auth.canEdit()) {
+            @if (action.status === 'Open' || action.status === 'InProgress') {
+              <button mat-stroked-button type="button" (click)="toTask(action)">Göreve dönüştür</button>
+            }
+            <mat-form-field appearance="outline" subscriptSizing="dynamic" class="status">
+              <mat-label>Durum</mat-label>
+              <mat-select [value]="action.status" (valueChange)="changeStatus(action, $event)">
+                @for (option of editableStatuses; track option.value) {
+                  <mat-option [value]="option.value">{{ option.label }}</mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+          } @else {
+            <span class="status-chip" [class.inactive]="action.status !== 'Open'">{{ statusLabels[action.status] }}</span>
+          }
+        </div>
+      </li>
+    }
+  </ul>
+
+  @if ((list.result()?.totalCount ?? 0) > list.pageSize()) {
+    <mat-paginator
+      [length]="list.result()?.totalCount ?? 0"
+      [pageIndex]="list.pageIndex()"
+      [pageSize]="list.pageSize()"
+      [pageSizeOptions]="[20, 50, 100]"
+      (page)="list.page($event)"
+    />
+  }
+</section>

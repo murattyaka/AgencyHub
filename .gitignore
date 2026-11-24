@@ -6,6 +6,9 @@
 # dotenv files
 .env
 
+# Local-only developer data (demo credentials, notes). Never committed.
+.local/
+
 # User-specific files
 *.rsuser
 *.suo

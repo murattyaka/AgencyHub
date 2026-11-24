@@ -1,4 +1,4 @@
-using AgencyHub.SharedKernel.Domain;
+﻿using AgencyHub.SharedKernel.Domain;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http.Metadata;
 using Microsoft.AspNetCore.Routing;
@@ -14,8 +14,15 @@ public sealed class EndpointSecurityTests : IClassFixture<ApiFactory>
     [
         "/api/v1/agencies/register",
         "/api/v1/auth/login",
+        "/api/v1/auth/login/mfa",
         "/api/v1/auth/logout",
         "/api/v1/auth/refresh",
+        "/api/v1/hooks/automation/{id:guid}", // ADR-045: per-workflow token header, rate limited, 16 KB body
+        "/api/v1/invitations/accept",
+        "/api/v1/invitations/preview",
+        "/api/v1/public/forms/{token}", // ADR-046: GET form, capability link, rate limited
+        "/api/v1/public/forms/{token}", // ADR-046: POST answers, 32 KB, honeypot, per-form hourly cap
+        "/api/v1/traffic/google/callback",
         "/health/live",
         "/health/ready",
         "/openapi/{documentName}.json",

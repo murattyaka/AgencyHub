@@ -1,0 +1,3 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Public surface of the Work module: other modules (Automation) create tasks through IWorkItemWriter. -->
+</Project>

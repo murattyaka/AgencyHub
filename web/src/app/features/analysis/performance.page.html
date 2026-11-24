@@ -1,0 +1,194 @@
+<section class="page">
+  <header class="page-header">
+    <div>
+      <h1>Performans</h1>
+      <div class="subtitle">
+        Google PageSpeed Insights ile günde bir kez mobil ve masaüstü test · Son test: {{ overview()?.lastRunAtUtc | timeAgo }}
+        @if (overview() && !overview()!.usesApiKey) {
+          · <span class="muted" matTooltip="Anahtarsız kullanımda Google'ın paylaşılan kotası geçerlidir; kota dolarsa testler bir saat sonra yeniden denenir.">anahtarsız kota</span>
+        }
+      </div>
+    </div>
+  </header>
+
+  @if (loading()) {
+    <mat-progress-bar mode="indeterminate" aria-label="Yükleniyor" />
+  }
+
+  <div class="kpis four">
+    <div class="panel kpi">
+      <span class="kpi-title">Ortalama mobil skor</span>
+      <span class="kpi-value" [class]="'kpi-value ' + scoreLevel(overview()?.averageMobileScore ?? null)">{{ overview()?.averageMobileScore ?? '—' }}</span>
+      <span class="kpi-caption">{{ overview()?.testedSites ?? 0 }} / {{ overview()?.sites ?? 0 }} site test edildi</span>
+    </div>
+    <div class="panel kpi">
+      <span class="kpi-title">Ortalama masaüstü skor</span>
+      <span class="kpi-value" [class]="'kpi-value ' + scoreLevel(overview()?.averageDesktopScore ?? null)">{{ overview()?.averageDesktopScore ?? '—' }}</span>
+      <span class="kpi-caption">Lighthouse performans kategorisi</span>
+    </div>
+    <div class="panel kpi">
+      <span class="kpi-title">LCP iyi olan site</span>
+      <span class="kpi-value">{{ overview()?.lcp?.good ?? '—' }}<small> / {{ total(overview()?.lcp) }}</small></span>
+      <span class="kpi-caption">mobil, ≤ 2,5 sn</span>
+    </div>
+    <div class="panel kpi">
+      <span class="kpi-title">CLS iyi olan site</span>
+      <span class="kpi-value">{{ overview()?.cls?.good ?? '—' }}<small> / {{ total(overview()?.cls) }}</small></span>
+      <span class="kpi-caption">mobil, ≤ 0,10</span>
+    </div>
+  </div>
+
+  @if (overview(); as o) {
+    @if (total(o.lcp) > 0) {
+      <div class="panel">
+        <h2 class="panel-title">Core Web Vitals dağılımı (mobil)</h2>
+        <div class="vitals">
+          @for (v of [{ name: 'LCP — en büyük içerik', s: o.lcp }, { name: 'CLS — düzen kayması', s: o.cls }, { name: 'INP / TBT — etkileşim', s: o.responsiveness }]; track v.name) {
+            <div>
+              <div>{{ v.name }}</div>
+              <div class="vital-bar" role="img" [attr.aria-label]="v.name + ': ' + v.s.good + ' iyi, ' + v.s.needsImprovement + ' geliştirilmeli, ' + v.s.poor + ' kötü'">
+                <span class="g" [style.width.%]="share(v.s, 'good')"></span>
+                <span class="n" [style.width.%]="share(v.s, 'needsImprovement')"></span>
+                <span class="p" [style.width.%]="share(v.s, 'poor')"></span>
+              </div>
+              <div class="kpi-caption">
+                <span class="good">{{ v.s.good }} iyi</span> · <span class="warn">{{ v.s.needsImprovement }} geliştirilmeli</span> · <span class="bad">{{ v.s.poor }} kötü</span>
+              </div>
+            </div>
+          }
+        </div>
+      </div>
+    }
+  }
+
+  @if (!loading() && sites().length === 0) {
+    <div class="panel empty">
+      <app-icon name="gauge" />
+      <p>Henüz test edilen site yok. Aktif web siteleri birkaç dakika içinde otomatik olarak teste alınır.</p>
+      <a mat-stroked-button routerLink="/websites">Web sitelerine git</a>
+    </div>
+  } @else {
+    <div class="layout">
+      <div class="panel sites">
+        <h2 class="panel-title">Siteler</h2>
+        <ul>
+          @for (site of sites(); track site.websiteId) {
+            <li>
+              <button type="button" class="site analysis" [class.selected]="site.websiteId === selectedId()" (click)="select(site.websiteId)">
+                <span class="main">
+                  <span class="name">{{ site.name }}</span>
+                  <span class="host">
+                    @if (site.lastRunAtUtc) {
+                      masaüstü {{ site.desktop?.score ?? '—' }} · {{ site.lastRunAtUtc | timeAgo }}
+                    } @else if (site.lastFailure) {
+                      <span class="warn">sonuç alınamadı</span>
+                    } @else {
+                      sırada bekliyor
+                    }
+                  </span>
+                </span>
+                <span class="score-pill" [class]="'score-pill ' + scoreLevel(site.mobile?.score ?? null)" matTooltip="Mobil skor">{{ site.mobile?.score ?? '—' }}</span>
+              </button>
+            </li>
+          }
+        </ul>
+      </div>
+
+      @if (selected(); as site) {
+        <div class="detail">
+          <div class="panel">
+            <div class="detail-head">
+              <div>
+                <h2 class="panel-title">{{ site.name }}</h2>
+                <a class="host-link" [href]="site.url" target="_blank" rel="noopener noreferrer">{{ site.url }} <app-icon name="external" /></a>
+              </div>
+              @if (auth.canEdit()) {
+                <button mat-stroked-button type="button" [disabled]="requesting() === site.websiteId" (click)="runNow(site)">
+                  {{ requesting() === site.websiteId ? 'Test ediliyor…' : 'Şimdi test et' }}
+                </button>
+              }
+            </div>
+
+            @if (site.lastFailure) {
+              <div class="notice" [class.bad]="!site.lastFailure.includes('kota')" role="alert">
+                <strong>Son deneme sonuç vermedi</strong> · {{ site.lastFailureAtUtc | timeAgo }}
+                <div>{{ site.lastFailure }}</div>
+                @if (site.mobile || site.desktop) {
+                  <div class="muted">Aşağıda son başarılı testin sonuçları gösteriliyor.</div>
+                }
+              </div>
+            }
+
+            <div class="gauges">
+              <app-score-gauge [score]="site.mobile?.score ?? null" label="Mobil" />
+              <app-score-gauge [score]="site.desktop?.score ?? null" label="Masaüstü" />
+              <mat-button-toggle-group [value]="strategy()" (change)="strategy.set($event.value)" aria-label="Cihaz" hideSingleSelectionIndicator>
+                <mat-button-toggle value="Mobile">Mobil</mat-button-toggle>
+                <mat-button-toggle value="Desktop">Masaüstü</mat-button-toggle>
+              </mat-button-toggle-group>
+            </div>
+
+            @if (run(); as r) {
+              <h3 class="panel-title">Laboratuvar ölçümü (Lighthouse)</h3>
+              <dl class="facts">
+                <div><dt>LCP</dt><dd [class]="rate(r.lcpMs, vitals.lcp)">{{ seconds(r.lcpMs) }}</dd></div>
+                <div><dt>CLS</dt><dd [class]="rate(r.cls, vitals.cls)">{{ r.cls === null ? '—' : (r.cls | number: '1.2-2') }}</dd></div>
+                <div><dt>TBT</dt><dd [class]="rate(r.tbtMs, vitals.tbt)">{{ r.tbtMs === null ? '—' : (r.tbtMs | number: '1.0-0') + ' ms' }}</dd></div>
+                <div><dt>FCP</dt><dd [class]="rate(r.fcpMs, vitals.fcp)">{{ seconds(r.fcpMs) }}</dd></div>
+                <div><dt>Speed Index</dt><dd>{{ seconds(r.speedIndexMs) }}</dd></div>
+                <div><dt>Sunucu yanıtı (TTFB)</dt><dd [class]="rate(r.ttfbMs, vitals.ttfb)">{{ r.ttfbMs === null ? '—' : (r.ttfbMs | number: '1.0-0') + ' ms' }}</dd></div>
+                <div><dt>Test zamanı</dt><dd>{{ r.runAtUtc | timeAgo }}</dd></div>
+              </dl>
+
+              <h3 class="panel-title">Gerçek kullanıcı verisi (Chrome UX Report, 28 gün)</h3>
+              @if (r.fieldLcpMs === null && r.fieldInpMs === null && r.fieldCls === null) {
+                <p class="muted">Bu site için yeterli gerçek kullanıcı verisi yok (düşük trafikli sitelerde normaldir); değerlendirme laboratuvar ölçümüne dayanır.</p>
+              } @else {
+                <dl class="facts">
+                  <div><dt>LCP</dt><dd [class]="rate(r.fieldLcpMs, vitals.lcp)">{{ seconds(r.fieldLcpMs) }}</dd></div>
+                  <div><dt>INP</dt><dd [class]="rate(r.fieldInpMs, vitals.inp)">{{ r.fieldInpMs === null ? '—' : r.fieldInpMs + ' ms' }}</dd></div>
+                  <div><dt>CLS</dt><dd [class]="rate(r.fieldCls, vitals.cls)">{{ r.fieldCls === null ? '—' : (r.fieldCls | number: '1.2-2') }}</dd></div>
+                  <div><dt>Genel</dt><dd>{{ r.fieldCategory === 'FAST' ? 'Hızlı' : r.fieldCategory === 'AVERAGE' ? 'Orta' : r.fieldCategory === 'SLOW' ? 'Yavaş' : '—' }}</dd></div>
+                </dl>
+              }
+            } @else if (!site.lastFailure) {
+              <p class="muted">Bu site için henüz {{ strategy() === 'Mobile' ? 'mobil' : 'masaüstü' }} test sonucu yok.</p>
+            }
+          </div>
+
+          @if (run(); as r) {
+            <div class="panel">
+              <h2 class="panel-title">İyileştirme fırsatları ({{ strategy() === 'Mobile' ? 'mobil' : 'masaüstü' }})</h2>
+              @if (r.opportunities.length === 0) {
+                <p class="muted">Kayda değer bir fırsat bulunmadı.</p>
+              } @else {
+                <ul class="opportunities">
+                  @for (o of r.opportunities; track o.id) {
+                    <li><span>{{ o.title }}</span><span class="warn">~{{ seconds(o.savingsMs) }} kazanç</span></li>
+                  }
+                </ul>
+                <p class="muted">Önemli bulgular Aksiyon Merkezi'ne eklenir. Hiçbir değişiklik siteye otomatik uygulanmaz.</p>
+              }
+            </div>
+          }
+
+          <div class="panel">
+            <div class="detail-head">
+              <h2 class="panel-title">Skor geçmişi</h2>
+              <mat-button-toggle-group [value]="days()" (change)="setDays($event.value)" aria-label="Zaman aralığı" hideSingleSelectionIndicator>
+                <mat-button-toggle [value]="30">30 gün</mat-button-toggle>
+                <mat-button-toggle [value]="90">90 gün</mat-button-toggle>
+                <mat-button-toggle [value]="180">180 gün</mat-button-toggle>
+              </mat-button-toggle-group>
+            </div>
+            @if (history().length > 0) {
+              <app-score-history-chart [points]="history()" [label]="site.name + ' performans skoru geçmişi'" />
+            } @else {
+              <p class="muted">Henüz geçmiş veri yok.</p>
+            }
+          </div>
+        </div>
+      }
+    </div>
+  }
+</section>

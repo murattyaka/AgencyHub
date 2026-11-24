@@ -1,4 +1,5 @@
 ﻿using AgencyHub.Infrastructure.Persistence;
+using AgencyHub.Modules.Client.Contracts;
 using AgencyHub.Modules.Client.Domain;
 using AgencyHub.Modules.Client.Infrastructure;
 using AgencyHub.Modules.Project.Contracts;
@@ -67,16 +68,19 @@ internal sealed class ClientService
     private readonly IValidator<CreateClientRequest> _createValidator;
     private readonly IValidator<UpdateClientRequest> _updateValidator;
     private readonly IValidator<ClientListQuery> _listValidator;
+    private readonly IEnumerable<IClientReferenceCheck> _referenceChecks;
 
     public ClientService(
         ClientModuleDbContext db,
         IProjectDirectory projects,
         IValidator<CreateClientRequest> createValidator,
         IValidator<UpdateClientRequest> updateValidator,
-        IValidator<ClientListQuery> listValidator)
+        IValidator<ClientListQuery> listValidator,
+        IEnumerable<IClientReferenceCheck> referenceChecks)
     {
         _db = db;
         _projects = projects;
+        _referenceChecks = referenceChecks;
         _createValidator = createValidator;
         _updateValidator = updateValidator;
         _listValidator = listValidator;
@@ -134,9 +138,21 @@ internal sealed class ClientService
             throw new ConflictException("The client has projects. Delete or move them first, or archive the client.");
         }
 
+        foreach (var check in _referenceChecks)
+        {
+            if (await check.FindBlockingReferenceAsync(id, cancellationToken) is { } reason)
+            {
+                throw new ConflictException(reason);
+            }
+        }
+
         _db.Clients.Remove(client);
         await _db.SaveChangesAsync(cancellationToken);
     }
+
+    /// <summary>Used by <see cref="IClientProvisioning"/> (CRM lead conversion); same validation as the API.</summary>
+    public async Task<Guid> CreateForModuleAsync(string name, string? contactName, string? contactEmail, string? notes, CancellationToken cancellationToken) =>
+        (await CreateAsync(new CreateClientRequest(name, contactName, contactEmail, notes), cancellationToken)).Id;
 
     private async Task<Domain.Client> FindAsync(Guid id, CancellationToken cancellationToken) =>
         await _db.Clients.SingleOrDefaultAsync(c => c.Id == id, cancellationToken)

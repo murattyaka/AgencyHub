@@ -13,6 +13,8 @@ namespace AgencyHub.Modules.Identity.Endpoints;
 
 internal sealed record AuthResponse(string AccessToken, string TokenType, DateTimeOffset ExpiresAtUtc, Guid AgencyId, string Role);
 
+internal sealed record MfaChallengeResponse(bool MfaRequired, string MfaToken, DateTimeOffset ExpiresAtUtc);
+
 internal sealed record CurrentUserResponse(Guid UserId, string Email, string DisplayName, Guid AgencyId, string Role);
 
 internal static class IdentityEndpoints
@@ -26,30 +28,56 @@ internal static class IdentityEndpoints
             .RequireRateLimiting(IdentityModule.AuthenticationRateLimitPolicy)
             .WithName("Login");
 
+        // Refresh/logout use a separate, wider limit: they carry a 256-bit random token (not guessable), and
+        // several tabs or users behind one office IP refresh at the same time. Login keeps the strict limit.
         auth.MapPost("/refresh", RefreshAsync)
             .AllowAnonymous()
-            .RequireRateLimiting(IdentityModule.AuthenticationRateLimitPolicy)
+            .RequireRateLimiting(IdentityModule.TokenRefreshRateLimitPolicy)
             .WithName("RefreshToken");
 
         auth.MapPost("/logout", LogoutAsync)
             .AllowAnonymous()
-            .RequireRateLimiting(IdentityModule.AuthenticationRateLimitPolicy)
+            .RequireRateLimiting(IdentityModule.TokenRefreshRateLimitPolicy)
             .WithName("Logout");
+
+        auth.MapPost("/login/mfa", LoginMfaAsync)
+            .AllowAnonymous()
+            .RequireRateLimiting(IdentityModule.AuthenticationRateLimitPolicy)
+            .WithName("LoginSecondFactor");
 
         auth.MapGet("/me", GetCurrentUserAsync)
             .RequireAuthorization(AuthorizationPolicies.AgencyMember)
             .WithName("GetCurrentUser");
 
+        AccountEndpoints.Map(endpoints);
+        MemberEndpoints.Map(endpoints);
+
         return endpoints;
     }
 
-    private static async Task<Ok<AuthResponse>> LoginAsync(
+    private static async Task<Results<Ok<AuthResponse>, Ok<MfaChallengeResponse>>> LoginAsync(
         LoginRequest request,
         AuthService authService,
         HttpContext httpContext,
         CancellationToken cancellationToken)
     {
         var result = await authService.LoginAsync(request, cancellationToken);
+        if (result.Challenge is { } challenge)
+        {
+            // No refresh cookie yet: the second factor must be completed first.
+            return TypedResults.Ok(new MfaChallengeResponse(MfaRequired: true, challenge.Token, challenge.ExpiresAtUtc));
+        }
+
+        return TypedResults.Ok(Complete(httpContext, result.Tokens!));
+    }
+
+    private static async Task<Ok<AuthResponse>> LoginMfaAsync(
+        MfaLoginRequest request,
+        AuthService authService,
+        HttpContext httpContext,
+        CancellationToken cancellationToken)
+    {
+        var result = await authService.CompleteMfaAsync(request, cancellationToken);
         return TypedResults.Ok(Complete(httpContext, result));
     }
 

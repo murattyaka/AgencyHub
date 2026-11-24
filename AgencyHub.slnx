@@ -9,6 +9,22 @@
     <Project Path="src/Hosts/AgencyHub.Worker/AgencyHub.Worker.csproj" />
   </Folder>
   <Folder Name="/src/Modules/" />
+  <Folder Name="/src/Modules/Actions/">
+    <Project Path="src/Modules/Actions/AgencyHub.Modules.Actions.Contracts/AgencyHub.Modules.Actions.Contracts.csproj" />
+    <Project Path="src/Modules/Actions/AgencyHub.Modules.Actions/AgencyHub.Modules.Actions.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Settings/">
+    <Project Path="src/Modules/Settings/AgencyHub.Modules.Settings.Contracts/AgencyHub.Modules.Settings.Contracts.csproj" />
+    <Project Path="src/Modules/Settings/AgencyHub.Modules.Settings/AgencyHub.Modules.Settings.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Customization/">
+    <Project Path="src/Modules/Customization/AgencyHub.Modules.Customization.Contracts/AgencyHub.Modules.Customization.Contracts.csproj" />
+    <Project Path="src/Modules/Customization/AgencyHub.Modules.Customization/AgencyHub.Modules.Customization.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Automation/">
+    <Project Path="src/Modules/Automation/AgencyHub.Modules.Automation.Contracts/AgencyHub.Modules.Automation.Contracts.csproj" />
+    <Project Path="src/Modules/Automation/AgencyHub.Modules.Automation/AgencyHub.Modules.Automation.csproj" />
+  </Folder>
   <Folder Name="/src/Modules/Agency/">
     <Project Path="src/Modules/Agency/AgencyHub.Modules.Agency/AgencyHub.Modules.Agency.csproj" />
   </Folder>
@@ -17,16 +33,57 @@
     <Project Path="src/Modules/Client/AgencyHub.Modules.Client/AgencyHub.Modules.Client.csproj" />
     <Project Path="src/Modules/Project/AgencyHub.Modules.Project.Contracts/AgencyHub.Modules.Project.Contracts.csproj" />
   </Folder>
+  <Folder Name="/src/Modules/Crm/">
+    <Project Path="src/Modules/Crm/AgencyHub.Modules.Crm.Contracts/AgencyHub.Modules.Crm.Contracts.csproj" />
+    <Project Path="src/Modules/Crm/AgencyHub.Modules.Crm/AgencyHub.Modules.Crm.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Sales/">
+    <Project Path="src/Modules/Sales/AgencyHub.Modules.Sales.Contracts/AgencyHub.Modules.Sales.Contracts.csproj" />
+    <Project Path="src/Modules/Sales/AgencyHub.Modules.Sales/AgencyHub.Modules.Sales.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Finance/">
+    <Project Path="src/Modules/Finance/AgencyHub.Modules.Finance/AgencyHub.Modules.Finance.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Domains/">
+    <Project Path="src/Modules/Domains/AgencyHub.Modules.Domains/AgencyHub.Modules.Domains.csproj" />
+  </Folder>
   <Folder Name="/src/Modules/Identity/">
     <Project Path="src/Modules/Identity/AgencyHub.Modules.Identity.Contracts/AgencyHub.Modules.Identity.Contracts.csproj" />
     <Project Path="src/Modules/Identity/AgencyHub.Modules.Identity/AgencyHub.Modules.Identity.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Insights/">
+    <Project Path="src/Modules/Insights/AgencyHub.Modules.Insights.Contracts/AgencyHub.Modules.Insights.Contracts.csproj" />
+    <Project Path="src/Modules/Insights/AgencyHub.Modules.Insights/AgencyHub.Modules.Insights.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Integrations/">
+    <Project Path="src/Modules/Integrations/AgencyHub.Modules.Integrations.Contracts/AgencyHub.Modules.Integrations.Contracts.csproj" />
+    <Project Path="src/Modules/Integrations/AgencyHub.Modules.Integrations/AgencyHub.Modules.Integrations.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Monitoring/">
+    <Project Path="src/Modules/Monitoring/AgencyHub.Modules.Monitoring/AgencyHub.Modules.Monitoring.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Performance/">
+    <Project Path="src/Modules/Performance/AgencyHub.Modules.Performance/AgencyHub.Modules.Performance.csproj" />
   </Folder>
   <Folder Name="/src/Modules/Project/">
     <Project Path="src/Modules/Project/AgencyHub.Modules.Project/AgencyHub.Modules.Project.csproj" />
     <Project Path="src/Modules/Website/AgencyHub.Modules.Website.Contracts/AgencyHub.Modules.Website.Contracts.csproj" />
   </Folder>
+  <Folder Name="/src/Modules/Security/">
+    <Project Path="src/Modules/Security/AgencyHub.Modules.Security/AgencyHub.Modules.Security.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Seo/">
+    <Project Path="src/Modules/Seo/AgencyHub.Modules.Seo/AgencyHub.Modules.Seo.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Traffic/">
+    <Project Path="src/Modules/Traffic/AgencyHub.Modules.Traffic/AgencyHub.Modules.Traffic.csproj" />
+  </Folder>
   <Folder Name="/src/Modules/Website/">
     <Project Path="src/Modules/Website/AgencyHub.Modules.Website/AgencyHub.Modules.Website.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Work/">
+    <Project Path="src/Modules/Work/AgencyHub.Modules.Work.Contracts/AgencyHub.Modules.Work.Contracts.csproj" />
+    <Project Path="src/Modules/Work/AgencyHub.Modules.Work/AgencyHub.Modules.Work.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/AgencyHub.Api.IntegrationTests/AgencyHub.Api.IntegrationTests.csproj" />

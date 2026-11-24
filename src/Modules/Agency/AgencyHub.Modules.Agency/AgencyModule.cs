@@ -18,6 +18,8 @@ public static class AgencyModule
         services.AddModuleDbContext<AgencyModuleDbContext>(AgencyModuleDbContext.Schema);
         services.AddOptions<AgencyRegistrationOptions>().BindConfiguration(AgencyRegistrationOptions.SectionName);
         services.AddScoped<AgencyService>();
+        services.AddScoped<IAgencyNameProvider, AgencyNameProvider>();
+        services.AddScoped<IActiveAgencyDirectory, ActiveAgencyDirectory>();
         services.AddValidatorsFromAssemblyContaining<AgencyService>(includeInternalTypes: true);
         return services;
     }

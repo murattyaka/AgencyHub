@@ -20,6 +20,7 @@ public static class WebsiteModule
         services.AddModuleDbContext<WebsiteModuleDbContext>(WebsiteModuleDbContext.Schema);
         services.AddScoped<WebsiteService>();
         services.AddScoped<IWebsiteDirectory, WebsiteDirectory>();
+        services.AddScoped<IWebsiteMonitoringTargets, WebsiteMonitoringTargets>();
         services.AddValidatorsFromAssemblyContaining<WebsiteService>(includeInternalTypes: true);
         return services;
     }

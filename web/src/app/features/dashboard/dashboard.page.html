@@ -1,0 +1,179 @@
+<section class="page">
+  <header class="page-header">
+    <div>
+      <h1>Genel Bakış</h1>
+      <div class="subtitle">
+        {{ data().agency?.name ?? 'Ajansınız' }} · Son kontrol: {{ data().monitoring?.lastCheckedAtUtc | timeAgo }}
+      </div>
+    </div>
+    @if (auth.canEdit()) {
+      <a mat-flat-button routerLink="/websites">Web sitesi ekle</a>
+    }
+  </header>
+
+  @if (loading()) {
+    <mat-progress-bar mode="indeterminate" aria-label="Yükleniyor" />
+  }
+
+  <!-- KPI row -->
+  <div class="kpis">
+    <div class="panel kpi">
+      <div class="kpi-title">Genel sağlık</div>
+      <app-score-gauge [score]="health()" label="Genel sağlık" />
+      <div class="kpi-caption">
+        @if (health() === null) {
+          İlk performans ve SEO analizleri tamamlanınca hesaplanır
+        } @else if (data().performance?.averageMobileScore == null) {
+          Şimdilik yalnızca teknik SEO skoru; performans testi bekleniyor
+        } @else if (data().seo?.averageSeoScore == null) {
+          Şimdilik yalnızca mobil performans skoru; SEO taraması bekleniyor
+        } @else {
+          Mobil performans ve teknik SEO skorlarının ortalaması
+        }
+      </div>
+    </div>
+
+    <a class="panel kpi link-card" routerLink="/uptime">
+      <div class="kpi-title">İzlenen siteler</div>
+      <div class="kpi-icon" [class.good]="(data().monitoring?.down ?? 0) === 0" [class.bad]="(data().monitoring?.down ?? 0) > 0">
+        <app-icon name="globe" />
+      </div>
+      <div class="kpi-value">
+        {{ data().monitoring?.up ?? '—' }}<small> / {{ data().monitoring?.monitoredSites ?? '—' }}</small>
+      </div>
+      <div class="kpi-caption">
+        @if ((data().monitoring?.down ?? 0) > 0) {
+          <span class="bad">{{ data().monitoring?.down }} site erişilemiyor</span>
+        } @else {
+          çalışıyor / izlenen
+        }
+      </div>
+    </a>
+
+    <a class="panel kpi link-card" routerLink="/uptime">
+      <div class="kpi-title">Uptime (30 gün)</div>
+      <div class="kpi-icon" [class.good]="data().monitoring?.uptime30dPercent != null" [class.idle]="data().monitoring?.uptime30dPercent == null">
+        <app-icon name="pulse" />
+      </div>
+      <div class="kpi-value">{{ percent(data().monitoring?.uptime30dPercent) }}</div>
+      <div class="kpi-caption">Ort. yanıt {{ data().monitoring?.averageResponseMs24h ?? '—' }} ms (24 sa)</div>
+    </a>
+
+    <a class="panel kpi link-card" routerLink="/actions">
+      <div class="kpi-title">Güvenlik / SSL</div>
+      <div class="kpi-icon" [class.good]="security().checked > 0 && security().problems === 0" [class.warn]="security().problems > 0" [class.idle]="security().checked === 0">
+        <app-icon name="shield" />
+      </div>
+      <div class="kpi-value">{{ security().healthy }}<small> / {{ security().checked }}</small></div>
+      <div class="kpi-caption">sağlıklı sertifika</div>
+    </a>
+
+    <a class="panel kpi link-card" routerLink="/actions">
+      <div class="kpi-title">Açık aksiyonlar</div>
+      <div class="kpi-icon" [class.warn]="(data().actions?.open ?? 0) > 0" [class.good]="data().actions?.open === 0" [class.idle]="!data().actions">
+        <app-icon name="bolt" />
+      </div>
+      <div class="kpi-value">{{ data().actions?.open ?? '—' }}</div>
+      <div class="kpi-caption">
+        @if (data().actions; as a) {
+          <span class="sev-critical">{{ a.critical }}</span> kritik ·
+          <span class="sev-high">{{ a.high }}</span> yüksek ·
+          {{ a.medium }} orta · {{ a.low }} düşük
+        } @else {
+          —
+        }
+      </div>
+    </a>
+  </div>
+
+  <!-- Sites + setup -->
+  <div class="row">
+    <div class="panel sites">
+      <div class="panel-head">
+        <h2 class="panel-title">Site sağlık durumu</h2>
+        <a routerLink="/uptime" class="link">Tümü ({{ data().websiteCount ?? 0 }})</a>
+      </div>
+
+      @if (data().websites.length === 0 && !loading()) {
+        <div class="empty">
+          <app-icon name="globe" />
+          <p>Henüz web sitesi tanımlanmadı.</p>
+          @if (auth.canEdit()) {
+            <a mat-stroked-button routerLink="/websites">İlk sitenizi ekleyin</a>
+          }
+        </div>
+      } @else {
+        <ul class="site-list">
+          @for (site of data().websites; track site.id) {
+            @let monitor = monitorByWebsite().get(site.id);
+            <li class="site">
+              <span
+                class="site-dot"
+                [class.inactive]="!monitor || monitor.state === 'Unknown' || site.status !== 'Active'"
+                [class.down]="monitor?.state === 'Down'"
+                aria-hidden="true"
+              ></span>
+              <span class="site-main">
+                <span class="site-name">{{ site.name }}</span>
+                <a class="site-url" [href]="site.url" target="_blank" rel="noopener noreferrer">{{ site.host }}</a>
+              </span>
+              <span class="site-project muted">{{ monitor?.lastResponseTimeMs != null ? monitor!.lastResponseTimeMs + ' ms' : (projectNames().get(site.projectId) ?? '—') }}</span>
+              @if (site.status !== 'Active') {
+                <span class="status-chip inactive">{{ statusLabels[site.status] }}</span>
+              } @else if (monitor) {
+                <span class="status-chip" [class.inactive]="monitor.state === 'Unknown'" [class.down]="monitor.state === 'Down'">{{ stateLabels[monitor.state] }}</span>
+              } @else {
+                <span class="status-chip inactive">İzlemeye alınıyor</span>
+              }
+              <span class="site-score" title="Uptime (30 gün)">{{ percent(monitor?.uptime30dPercent, 1) }}</span>
+            </li>
+          }
+        </ul>
+      }
+    </div>
+
+    <div class="panel setup">
+      <h2 class="panel-title">Kurulum ilerlemesi</h2>
+      <div class="setup-percent">%{{ setupPercent() }}</div>
+      <mat-progress-bar mode="determinate" [value]="setupPercent()" aria-label="Kurulum ilerlemesi" />
+      <ul class="steps">
+        @for (step of setupSteps(); track step.label) {
+          <li [class.done]="step.done">
+            <span class="step-mark" aria-hidden="true">
+              @if (step.done) {
+                <app-icon name="check" />
+              } @else {
+                <app-icon name="clock" />
+              }
+            </span>
+            <a [routerLink]="step.link">{{ step.label }}</a>
+            @if (step.pending && !step.done) {
+              <span class="status-chip soon">{{ step.pending }}</span>
+            }
+          </li>
+        }
+      </ul>
+    </div>
+  </div>
+
+  <!-- Module previews -->
+  <div class="modules">
+    @for (module of modules(); track module.title) {
+      <div class="panel module" [class.live]="module.live">
+        <div class="panel-head">
+          <h2 class="panel-title"><app-icon [name]="module.icon" /> {{ module.title }}</h2>
+          <span class="status-chip" [class.soon]="!module.live">{{ module.release }}</span>
+        </div>
+        <ul class="metric-list">
+          @for (row of module.rows; track row.label) {
+            <li>
+              <span>{{ row.label }}</span>
+              <span [class]="row.tone ?? 'muted'">{{ row.value }}</span>
+            </li>
+          }
+        </ul>
+        <a class="link" [routerLink]="module.link">{{ module.live ? 'Ayrıntılar' : 'Modül hakkında' }}</a>
+      </div>
+    }
+  </div>
+</section>

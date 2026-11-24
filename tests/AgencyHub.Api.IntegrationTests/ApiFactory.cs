@@ -38,6 +38,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
             // Tests share one client IP; rate-limit behaviour is tested separately with production values.
             ["RateLimiting:GlobalPermitLimitPerMinute"] = "100000",
             ["RateLimiting:AuthenticationPermitLimitPerMinute"] = "100000",
+            ["RateLimiting:TokenRefreshPermitLimitPerMinute"] = "100000",
         };
 
         if (environment == "Production")

@@ -60,4 +60,36 @@ public sealed class BruteForceProtectionTests
         Assert.Equal(HttpStatusCode.TooManyRequests, limited.Response.StatusCode);
         Assert.True(limited.Response.Headers.RetryAfter is not null || limited.Response.Headers.Contains("Retry-After"));
     }
+
+    [Fact]
+    public async Task Token_refresh_has_its_own_wider_limit_so_tabs_are_not_logged_out()
+    {
+        // Regression: refresh shared the 5/min login limit; several tabs behind one IP got 429 and were signed out.
+        await using var factory = new ApiFactory(
+            _database.ConnectionString,
+            settings: new Dictionary<string, string?>
+            {
+                ["RateLimiting:AuthenticationPermitLimitPerMinute"] = "5",
+                ["RateLimiting:TokenRefreshPermitLimitPerMinute"] = "30",
+            });
+        var user = await factory.CreateUserAsync();
+        using var client = factory.CreateHttpsClient();
+
+        for (var attempt = 0; attempt < 4; attempt++)
+        {
+            await client.LoginAsync($"nobody-{attempt}@test.local", "Whatever-Password-1");
+        }
+
+        var login = await client.LoginAsync(user); // 5th call: last one within the login limit
+        Assert.Equal(HttpStatusCode.OK, login.Response.StatusCode);
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await client.LoginAsync(user)).Response.StatusCode);
+
+        var cookie = login.RefreshCookie;
+        for (var refresh = 0; refresh < 10; refresh++)
+        {
+            var refreshed = await client.RefreshAsync(cookie);
+            Assert.Equal(HttpStatusCode.OK, refreshed.Response.StatusCode);
+            cookie = refreshed.RefreshCookie;
+        }
+    }
 }

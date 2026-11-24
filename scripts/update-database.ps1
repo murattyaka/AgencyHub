@@ -13,7 +13,7 @@ Push-Location $root
 try {
     dotnet tool restore | Out-Null
     # Order is irrelevant (no cross-schema foreign keys) but kept stable for readability.
-    foreach ($module in 'Identity', 'Agency', 'Client', 'Project', 'Website') {
+    foreach ($module in 'Identity', 'Agency', 'Client', 'Project', 'Website', 'Actions', 'Monitoring', 'Seo', 'Performance', 'Work', 'Security', 'Integrations', 'Domains', 'Insights', 'Traffic', 'Crm', 'Sales', 'Finance', 'Automation', 'Customization', 'Settings') {
         $project = "src/Modules/$module/AgencyHub.Modules.$module"
         Write-Host "==> $module"
         dotnet ef database update --project $project --startup-project $project

@@ -20,6 +20,7 @@ public static class ClientModule
         services.AddModuleDbContext<ClientModuleDbContext>(ClientModuleDbContext.Schema);
         services.AddScoped<ClientService>();
         services.AddScoped<IClientDirectory, ClientDirectory>();
+        services.AddScoped<IClientProvisioning, ClientProvisioning>();
         services.AddValidatorsFromAssemblyContaining<ClientService>(includeInternalTypes: true);
         return services;
     }

@@ -3,6 +3,7 @@ using AgencyHub.Modules.Identity.Domain;
 using AgencyHub.Modules.Identity.Infrastructure;
 using AgencyHub.SharedKernel.Errors;
 using FluentValidation;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -24,7 +25,11 @@ internal sealed partial class AuthService
     internal const int MaxFailedSignInAttempts = 5;
     internal static readonly TimeSpan LockoutDuration = TimeSpan.FromMinutes(15);
 
+    internal static readonly TimeSpan MfaChallengeLifetime = TimeSpan.FromMinutes(5);
+
     private const int MaxRefreshTokenLength = 128;
+    private const int MaxChallengeLength = 1024;
+    private const string MfaChallengePurpose = "AgencyHub.Identity.MfaChallenge.v1";
 
     private static readonly User TimingDummyUser = new("timing@invalid", "timing");
 
@@ -35,6 +40,8 @@ internal sealed partial class AuthService
     private readonly TimeProvider _timeProvider;
     private readonly IOptions<JwtOptions> _jwtOptions;
     private readonly ILogger<AuthService> _logger;
+    private readonly SecondFactor _secondFactor;
+    private readonly ITimeLimitedDataProtector _mfaChallengeProtector;
     private readonly Lazy<string> _timingDummyHash;
 
     public AuthService(
@@ -44,7 +51,9 @@ internal sealed partial class AuthService
         IValidator<LoginRequest> loginValidator,
         TimeProvider timeProvider,
         IOptions<JwtOptions> jwtOptions,
-        ILogger<AuthService> logger)
+        ILogger<AuthService> logger,
+        SecondFactor secondFactor,
+        IDataProtectionProvider dataProtection)
     {
         _db = db;
         _tokens = tokens;
@@ -53,10 +62,12 @@ internal sealed partial class AuthService
         _timeProvider = timeProvider;
         _jwtOptions = jwtOptions;
         _logger = logger;
+        _secondFactor = secondFactor;
+        _mfaChallengeProtector = dataProtection.CreateProtector(MfaChallengePurpose).ToTimeLimitedDataProtector();
         _timingDummyHash = new Lazy<string>(() => _passwordHasher.HashPassword(TimingDummyUser, Guid.NewGuid().ToString()));
     }
 
-    public async Task<AuthResult> LoginAsync(LoginRequest request, CancellationToken cancellationToken)
+    public async Task<LoginResult> LoginAsync(LoginRequest request, CancellationToken cancellationToken)
     {
         await _loginValidator.ValidateAndThrowAsync(request, cancellationToken);
 
@@ -92,14 +103,92 @@ internal sealed partial class AuthService
             user.SetPasswordHash(_passwordHasher.HashPassword(user, request.Password));
         }
 
-        user.RegisterSuccessfulSignIn();
-
         var membership = await ResolveMembershipAsync(user.Id, request.AgencyId, cancellationToken);
+
+        if (user.MfaEnabled)
+        {
+            // Password is correct but no tokens yet. The failure counter is NOT reset here, otherwise an attacker
+            // who knows the password could reset it between code guesses.
+            await _db.SaveChangesAsync(cancellationToken);
+            var expires = now.Add(MfaChallengeLifetime);
+            var challenge = _mfaChallengeProtector.Protect(
+                FormattableString.Invariant($"{user.Id:N}|{membership.AgencyId:N}"),
+                expires);
+            LogMfaChallengeIssued(_logger, user.Id);
+            return new LoginResult(null, new MfaChallenge(challenge, expires));
+        }
+
+        user.RegisterSuccessfulSignIn();
         var result = IssueTokens(user, membership, familyId: Guid.NewGuid(), predecessor: null, now);
 
         await _db.SaveChangesAsync(cancellationToken);
         LogSignInSucceeded(_logger, user.Id, membership.AgencyId);
+        return new LoginResult(result, null);
+    }
+
+    /// <summary>Second sign-in step: a valid challenge from <see cref="LoginAsync"/> plus an authenticator or recovery code.</summary>
+    public async Task<AuthResult> CompleteMfaAsync(MfaLoginRequest request, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(request.MfaToken) || request.MfaToken.Length > MaxChallengeLength
+            || request.Code is null || request.Code.Length > 32)
+        {
+            throw new AuthenticationFailedException();
+        }
+
+        string payload;
+        try
+        {
+            payload = _mfaChallengeProtector.Unprotect(request.MfaToken, out _);
+        }
+        catch (System.Security.Cryptography.CryptographicException)
+        {
+            // Tampered or expired challenge.
+            throw new AuthenticationFailedException();
+        }
+
+        var parts = payload.Split('|');
+        if (parts.Length != 2 || !Guid.TryParseExact(parts[0], "N", out var userId) || !Guid.TryParseExact(parts[1], "N", out var agencyId))
+        {
+            throw new AuthenticationFailedException();
+        }
+
+        var now = _timeProvider.GetUtcNow();
+        var user = await _db.Users.SingleOrDefaultAsync(u => u.Id == userId, cancellationToken)
+            ?? throw new AuthenticationFailedException();
+
+        if (!user.CanSignIn(now) || !user.MfaEnabled)
+        {
+            LogSignInRejected(_logger, user.Id);
+            throw new AuthenticationFailedException();
+        }
+
+        if (!await _secondFactor.VerifyAsync(user, request.Code, now, cancellationToken))
+        {
+            user.RegisterFailedSignIn(now, MaxFailedSignInAttempts, LockoutDuration);
+            await _db.SaveChangesAsync(cancellationToken);
+            LogMfaFailed(_logger, user.Id, user.IsLockedOut(now));
+            throw new AuthenticationFailedException();
+        }
+
+        var membership = await MembershipsOfUser(user.Id).SingleOrDefaultAsync(m => m.AgencyId == agencyId, cancellationToken)
+            ?? throw new AuthenticationFailedException();
+
+        user.RegisterSuccessfulSignIn();
+        var result = IssueTokens(user, membership, familyId: Guid.NewGuid(), predecessor: null, now);
+        await _db.SaveChangesAsync(cancellationToken);
+        LogSignInSucceeded(_logger, user.Id, membership.AgencyId);
         return result;
+    }
+
+    /// <summary>Revokes every refresh token of the user (all agencies, all devices).</summary>
+    public async Task RevokeAllSessionsAsync(Guid userId, RefreshTokenRevocationReason reason, CancellationToken cancellationToken)
+    {
+        var now = _timeProvider.GetUtcNow();
+        var tokens = await _db.RefreshTokens.Where(t => t.UserId == userId && t.RevokedAtUtc == null).ToListAsync(cancellationToken);
+        foreach (var token in tokens)
+        {
+            token.Revoke(now, reason);
+        }
     }
 
     public async Task<AuthResult> RefreshAsync(string? refreshToken, CancellationToken cancellationToken)
@@ -256,6 +345,12 @@ internal sealed partial class AuthService
 
     [LoggerMessage(EventId = 4031, Level = LogLevel.Warning, Message = "SECURITY: refresh token reuse detected for user {UserId}; token family {FamilyId} revoked")]
     private static partial void LogRefreshTokenReuse(ILogger logger, Guid userId, Guid familyId);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Password accepted for user {UserId}; second factor required")]
+    private static partial void LogMfaChallengeIssued(ILogger logger, Guid userId);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Second factor failed for user {UserId}; locked out: {LockedOut}")]
+    private static partial void LogMfaFailed(ILogger logger, Guid userId, bool lockedOut);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Concurrent refresh rejected for token family {FamilyId}")]
     private static partial void LogConcurrentRefresh(ILogger logger, Guid familyId);

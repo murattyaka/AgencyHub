@@ -1,0 +1,3 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Public surface of the Customization module: custom field values and forms for other modules (ADR-046). -->
+</Project>

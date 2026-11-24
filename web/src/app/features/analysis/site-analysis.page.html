@@ -1,0 +1,254 @@
+<section class="page">
+  <header class="page-header">
+    <div>
+      <h1>{{ mode === 'content' ? 'İçerik Analizi' : 'SEO Analizleri' }}</h1>
+      <div class="subtitle">
+        Siteler arka planda haftada bir taranır (en fazla 50 sayfa, robots.txt kurallarına uyularak) · Son tarama:
+        {{ overview()?.lastCrawledAtUtc | timeAgo }}
+        @if ((overview()?.crawlsInProgress ?? 0) > 0) {
+          · <span class="warn">{{ overview()?.crawlsInProgress }} tarama sürüyor</span>
+        }
+      </div>
+    </div>
+  </header>
+
+  @if (loading()) {
+    <mat-progress-bar mode="indeterminate" aria-label="Yükleniyor" />
+  }
+
+  <div class="kpis four">
+    @if (mode === 'seo') {
+      <div class="panel kpi">
+        <span class="kpi-title">Ortalama SEO skoru</span>
+        <span class="kpi-value" [class]="'kpi-value ' + scoreLevel(overview()?.averageSeoScore ?? null)">{{ overview()?.averageSeoScore ?? '—' }}</span>
+        <span class="kpi-caption">{{ overview()?.crawledSites ?? 0 }} / {{ overview()?.sites ?? 0 }} site tarandı</span>
+      </div>
+      <div class="panel kpi">
+        <span class="kpi-title">Kritik ve yüksek sorun</span>
+        <span class="kpi-value" [class.bad]="(overview()?.criticalIssues ?? 0) + (overview()?.highIssues ?? 0) > 0">
+          {{ (overview()?.criticalIssues ?? 0) + (overview()?.highIssues ?? 0) }}
+        </span>
+        <span class="kpi-caption">{{ overview()?.criticalIssues ?? 0 }} kritik · {{ overview()?.highIssues ?? 0 }} yüksek</span>
+      </div>
+      <div class="panel kpi">
+        <span class="kpi-title">Orta ve düşük sorun</span>
+        <span class="kpi-value">{{ (overview()?.mediumIssues ?? 0) + (overview()?.lowIssues ?? 0) }}</span>
+        <span class="kpi-caption">kural sayısı, sayfa sayısı değil</span>
+      </div>
+      <div class="panel kpi">
+        <span class="kpi-title">Taranan sayfa</span>
+        <span class="kpi-value">{{ overview()?.pagesCrawled ?? '—' }}</span>
+        <span class="kpi-caption">son taramalardaki toplam</span>
+      </div>
+    } @else {
+      <div class="panel kpi">
+        <span class="kpi-title">Ortalama içerik skoru</span>
+        <span class="kpi-value" [class]="'kpi-value ' + scoreLevel(overview()?.averageContentScore ?? null)">{{ overview()?.averageContentScore ?? '—' }}</span>
+        <span class="kpi-caption">{{ overview()?.crawledSites ?? 0 }} / {{ overview()?.sites ?? 0 }} site tarandı</span>
+      </div>
+      <div class="panel kpi">
+        <span class="kpi-title">Zayıf içerikli sayfa</span>
+        <span class="kpi-value" [class.warn]="(overview()?.thinContentPages ?? 0) > 0">{{ overview()?.thinContentPages ?? '—' }}</span>
+        <span class="kpi-caption">300 kelimenin altında</span>
+      </div>
+      <div class="panel kpi">
+        <span class="kpi-title">Kopya içerikli sayfa</span>
+        <span class="kpi-value" [class.warn]="(overview()?.duplicateContentPages ?? 0) > 0">{{ overview()?.duplicateContentPages ?? '—' }}</span>
+        <span class="kpi-caption">metni birebir aynı olan sayfalar</span>
+      </div>
+      <div class="panel kpi">
+        <span class="kpi-title">Sayfa envanteri</span>
+        <span class="kpi-value">{{ overview()?.pagesCrawled ?? '—' }}</span>
+        <span class="kpi-caption">son taramalarda bulunan sayfa</span>
+      </div>
+    }
+  </div>
+
+  @if (!loading() && sites().length === 0) {
+    <div class="panel empty">
+      <app-icon [name]="mode === 'content' ? 'content' : 'seo'" />
+      <p>Henüz taranan site yok. Aktif web siteleri birkaç dakika içinde otomatik olarak taramaya alınır.</p>
+      <a mat-stroked-button routerLink="/websites">Web sitelerine git</a>
+    </div>
+  } @else {
+    <div class="layout">
+      <div class="panel sites">
+        <h2 class="panel-title">Siteler</h2>
+        <ul>
+          @for (site of sites(); track site.websiteId) {
+            <li>
+              <button type="button" class="site analysis" [class.selected]="site.websiteId === selectedId()" (click)="select(site.websiteId)">
+                <span class="main">
+                  <span class="name">{{ site.name }}</span>
+                  <span class="host">
+                    @if (isCrawling(site)) {
+                      taranıyor…
+                    } @else if (site.current) {
+                      {{ site.current.pagesCrawled }} sayfa · {{ site.lastCrawledAtUtc | timeAgo }}
+                    } @else if (site.latest?.status === 'Failed') {
+                      tarama başarısız
+                    } @else {
+                      sırada bekliyor
+                    }
+                  </span>
+                </span>
+                <span class="score-pill" [class]="'score-pill ' + scoreLevel(score(site))" matTooltip="Skor (0–100)">{{ score(site) ?? '—' }}</span>
+              </button>
+            </li>
+          }
+        </ul>
+      </div>
+
+      @if (selected(); as site) {
+        <div class="detail">
+          <div class="panel">
+            <div class="detail-head">
+              <div>
+                <h2 class="panel-title">{{ site.name }}</h2>
+                <a class="host-link" [href]="site.url" target="_blank" rel="noopener noreferrer">{{ site.url }} <app-icon name="external" /></a>
+              </div>
+              @if (auth.canEdit()) {
+                <button mat-stroked-button type="button" [disabled]="requesting() === site.websiteId || isCrawling(site)" (click)="crawlNow(site)">
+                  {{ isCrawling(site) ? 'Taranıyor…' : requesting() === site.websiteId ? 'Sıraya alındı' : 'Şimdi tara' }}
+                </button>
+              }
+            </div>
+
+            @if (site.latest?.status === 'Failed') {
+              <div class="notice bad" role="alert">
+                <strong>Son tarama başarısız</strong> · {{ site.latest.startedAtUtc | timeAgo }}
+                <div>{{ site.latest.failureReason }}</div>
+                @if (site.current) {
+                  <div class="muted">Aşağıda son başarılı taramanın sonuçları gösteriliyor.</div>
+                }
+              </div>
+            }
+
+            @if (site.current; as crawl) {
+              <div class="gauges">
+                <app-score-gauge [score]="crawl.seoScore" label="SEO skoru" />
+                <app-score-gauge [score]="crawl.contentScore" label="İçerik skoru" />
+              </div>
+              <dl class="facts">
+                <div><dt>Taranan sayfa</dt><dd>{{ crawl.pagesCrawled }}</dd></div>
+                <div><dt>robots.txt</dt><dd [class]="crawl.robotsTxtFound ? 'good' : 'warn'">{{ crawl.robotsTxtFound ? 'Var' : 'Bulunamadı' }}</dd></div>
+                <div>
+                  <dt>XML sitemap</dt>
+                  <dd [class]="crawl.sitemapFound ? 'good' : 'warn'">{{ crawl.sitemapFound ? crawl.sitemapUrlCount + ' adres' : 'Bulunamadı' }}</dd>
+                </div>
+                <div><dt>Son tarama</dt><dd>{{ crawl.completedAtUtc | timeAgo }}</dd></div>
+                <div><dt>Kritik</dt><dd [class.bad]="crawl.criticalIssues > 0">{{ crawl.criticalIssues }}</dd></div>
+                <div><dt>Yüksek</dt><dd [class.bad]="crawl.highIssues > 0">{{ crawl.highIssues }}</dd></div>
+                <div><dt>Orta</dt><dd [class.warn]="crawl.mediumIssues > 0">{{ crawl.mediumIssues }}</dd></div>
+                <div><dt>Düşük</dt><dd>{{ crawl.lowIssues }}</dd></div>
+              </dl>
+            } @else if (site.latest?.status !== 'Failed') {
+              <p class="muted">Bu site henüz taranmadı. İlk tarama birkaç dakika içinde başlayacak.</p>
+            }
+          </div>
+
+          @if (site.current) {
+            <div class="panel">
+              <h2 class="panel-title">{{ mode === 'content' ? 'İçerik sorunları' : 'Teknik SEO sorunları' }}</h2>
+              @if (issues().length === 0) {
+                <p class="muted">Bu kategoride sorun bulunmadı.</p>
+              } @else {
+                <ul class="issues">
+                  @for (issue of issues(); track issue.id) {
+                    <li [class]="issue.severity.toLowerCase()">
+                      <div class="issue-head">
+                        <span class="severity" [class]="'severity ' + issue.severity.toLowerCase()">{{ severityLabels[issue.severity] }}</span>
+                        <strong>{{ issue.title }}</strong>
+                        <span class="meta">{{ issue.affectedPages }} sayfa</span>
+                      </div>
+                      <p>{{ issue.recommendation }}</p>
+                      @if (issue.sampleUrls.length > 0) {
+                        <details>
+                          <summary>Etkilenen sayfalar{{ issue.affectedPages > issue.sampleUrls.length ? ' (ilk ' + issue.sampleUrls.length + ')' : '' }}</summary>
+                          <ul>
+                            @for (url of issue.sampleUrls; track url) {
+                              <li><a [href]="url" target="_blank" rel="noopener noreferrer">{{ url }}</a></li>
+                            }
+                          </ul>
+                        </details>
+                      }
+                    </li>
+                  }
+                </ul>
+                <p class="muted">Bu bulgular Aksiyon Merkezi'ne de eklendi; düzeltildiklerinde bir sonraki taramada otomatik kapanır.</p>
+              }
+            </div>
+
+            <div class="panel">
+              <div class="detail-head">
+                <h2 class="panel-title">{{ mode === 'content' ? 'Sayfa envanteri' : 'Sayfalar' }}</h2>
+                <mat-slide-toggle [checked]="onlyWithIssues()" (change)="toggleOnlyWithIssues($event.checked)">Yalnızca sorunlu sayfalar</mat-slide-toggle>
+              </div>
+              @if (pages(); as result) {
+                @if (result.items.length === 0) {
+                  <p class="muted">Gösterilecek sayfa yok.</p>
+                } @else {
+                  <div class="table-wrap">
+                    <table class="grid">
+                      <thead>
+                        <tr>
+                          <th>Adres</th>
+                          <th class="num">HTTP</th>
+                          @if (mode === 'content') {
+                            <th class="num">Kelime</th>
+                            <th>Başlık (title)</th>
+                            <th class="num">Görsel / alt eksik</th>
+                          } @else {
+                            <th>Başlık (title)</th>
+                            <th>H1</th>
+                            <th class="num">Süre</th>
+                          }
+                          <th class="num">Sorun</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        @for (page of result.items; track page.id) {
+                          <tr>
+                            <td class="url">
+                              <a [href]="page.url" target="_blank" rel="noopener noreferrer">{{ page.url }}</a>
+                              @if (page.isNoIndex) {
+                                <span class="muted"> · noindex</span>
+                              }
+                            </td>
+                            <td class="num" [class]="'num ' + statusClass(page.statusCode)">{{ page.statusCode ?? 'yanıt yok' }}</td>
+                            @if (mode === 'content') {
+                              <td class="num" [class.warn]="page.statusCode === 200 && page.wordCount < 300">{{ page.wordCount | number }}</td>
+                              <td class="cut" [title]="page.title ?? ''">{{ page.title ?? '—' }}</td>
+                              <td class="num">{{ page.imageCount }} / <span [class.warn]="page.imagesWithoutAlt > 0">{{ page.imagesWithoutAlt }}</span></td>
+                            } @else {
+                              <td class="cut" [title]="page.title ?? ''">{{ page.title ?? '—' }}</td>
+                              <td class="cut" [title]="page.h1 ?? ''">
+                                {{ page.h1 ?? '—' }}
+                                @if (page.h1Count > 1) {
+                                  <span class="warn">(+{{ page.h1Count - 1 }})</span>
+                                }
+                              </td>
+                              <td class="num">{{ page.loadTimeMs }} ms</td>
+                            }
+                            <td class="num" [class.warn]="page.issueCount > 0">{{ page.issueCount }}</td>
+                          </tr>
+                        }
+                      </tbody>
+                    </table>
+                  </div>
+                  @if (result.totalPages > 1) {
+                    <div class="pager">
+                      <span>{{ result.page }} / {{ result.totalPages }} · {{ result.totalCount }} sayfa</span>
+                      <button mat-stroked-button type="button" [disabled]="result.page <= 1" (click)="goToPage(result.page - 1)">Önceki</button>
+                      <button mat-stroked-button type="button" [disabled]="result.page >= result.totalPages" (click)="goToPage(result.page + 1)">Sonraki</button>
+                    </div>
+                  }
+                }
+              }
+            </div>
+          }
+        </div>
+      }
+    </div>
+  }
+</section>

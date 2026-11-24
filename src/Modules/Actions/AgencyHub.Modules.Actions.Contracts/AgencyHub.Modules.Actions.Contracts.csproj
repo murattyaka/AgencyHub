@@ -1,0 +1,3 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Public surface of the Actions module (Action Center). Analysis modules report findings through IFindingSink. -->
+</Project>

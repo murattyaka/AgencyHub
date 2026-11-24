@@ -3,14 +3,31 @@ using System.Text.Json.Serialization;
 using AgencyHub.Api.ErrorHandling;
 using AgencyHub.Api.Security;
 using AgencyHub.Infrastructure;
+using AgencyHub.Modules.Actions;
+using AgencyHub.Modules.Automation;
+using AgencyHub.Modules.Customization;
+using AgencyHub.Modules.Settings;
 using AgencyHub.Modules.Agency;
+using AgencyHub.Modules.Monitoring;
+using AgencyHub.Modules.Performance;
+using AgencyHub.Modules.Security;
+using AgencyHub.Modules.Seo;
 using AgencyHub.Modules.Client;
+using AgencyHub.Modules.Crm;
+using AgencyHub.Modules.Domains;
+using AgencyHub.Modules.Finance;
 using AgencyHub.Modules.Identity;
+using AgencyHub.Modules.Insights;
+using AgencyHub.Modules.Integrations;
 using AgencyHub.Modules.Project;
+using AgencyHub.Modules.Sales;
+using AgencyHub.Modules.Traffic;
 using AgencyHub.Modules.Website;
+using AgencyHub.Modules.Work;
 using AgencyHub.Modules.Identity.Contracts;
 using AgencyHub.SharedKernel.Security;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using OpenTelemetry.Resources;
 using OpenTelemetry.Trace;
@@ -56,6 +73,20 @@ try
     builder.Services.AddScoped<ICurrentUser, HttpCurrentUser>();
     builder.Services.AddPersistenceCore();
     builder.Services.AddApiRateLimiting();
+    builder.Services.AddEmail(); // invitation e-mails
+
+    // Data Protection encrypts TOTP secrets, MFA challenges and (later) integration tokens. API and Worker share
+    // one key ring: same application name and, in production, the same key directory (DEPLOYMENT_GUIDE §3).
+    var dataProtection = builder.Services.AddDataProtection().SetApplicationName("AgencyHub");
+    var keysDirectory = builder.Configuration["DataProtection:KeysDirectory"];
+    if (!string.IsNullOrWhiteSpace(keysDirectory))
+    {
+        dataProtection.PersistKeysToFileSystem(new DirectoryInfo(keysDirectory));
+        if (OperatingSystem.IsWindows())
+        {
+            dataProtection.ProtectKeysWithDpapi(protectToLocalMachine: true);
+        }
+    }
     builder.Services.AddHealthChecks();
     builder.Services.AddOpenApi();
 
@@ -64,10 +95,27 @@ try
 
     // ---- Modules ------------------------------------------------------------------------
     builder.Services.AddIdentityModule();
+    builder.Services.AddIdentityAuthentication();
     builder.Services.AddAgencyModule();
     builder.Services.AddClientModule();
     builder.Services.AddProjectModule();
     builder.Services.AddWebsiteModule();
+    builder.Services.AddActionsModule();
+    builder.Services.AddAutomationModule(); // workflows run in the Worker
+builder.Services.AddSettingsModule(); // parametric settings (ADR-048)
+builder.Services.AddCustomizationModule(); // custom fields, public forms, saved views
+    builder.Services.AddMonitoringModule(); // read side only; checks run in the Worker
+    builder.Services.AddSeoModule();
+    builder.Services.AddPerformanceModule();
+    builder.Services.AddWorkModule();
+    builder.Services.AddSecurityModule();
+    builder.Services.AddIntegrationsModule();
+    builder.Services.AddDomainsModule();
+    builder.Services.AddInsightsModule();
+    builder.Services.AddTrafficModule();
+    builder.Services.AddCrmModule();
+    builder.Services.AddSalesModule();
+    builder.Services.AddFinanceModule(); // read side of TCMB rates; the Worker fetches them
 
     // Secure by default: every endpoint requires an agency-bound user unless it explicitly opts out
     // with AllowAnonymous (the allow-list is verified by EndpointSecurityTests).
@@ -129,6 +177,22 @@ try
     app.MapClientEndpoints();
     app.MapProjectEndpoints();
     app.MapWebsiteEndpoints();
+    app.MapActionsEndpoints();
+    app.MapAutomationEndpoints();
+app.MapCustomizationEndpoints();
+app.MapSettingsEndpoints();
+    app.MapMonitoringEndpoints();
+    app.MapSeoEndpoints();
+    app.MapPerformanceEndpoints();
+    app.MapWorkEndpoints();
+    app.MapSecurityEndpoints();
+    app.MapIntegrationsEndpoints();
+    app.MapDomainsEndpoints();
+    app.MapInsightsEndpoints();
+    app.MapTrafficEndpoints();
+    app.MapCrmEndpoints();
+    app.MapSalesEndpoints();
+    app.MapFinanceEndpoints();
 
     await app.RunAsync();
     return 0;

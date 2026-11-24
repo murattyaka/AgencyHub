@@ -1,3 +1,4 @@
+using AgencyHub.Infrastructure;
 using AgencyHub.Infrastructure.Persistence;
 using AgencyHub.Modules.Identity.Application;
 using AgencyHub.Modules.Identity.Contracts;
@@ -6,6 +7,7 @@ using AgencyHub.Modules.Identity.Endpoints;
 using AgencyHub.Modules.Identity.Infrastructure;
 using FluentValidation;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
@@ -18,21 +20,39 @@ namespace AgencyHub.Modules.Identity;
 
 public static class IdentityModule
 {
-    /// <summary>Rate-limit policy the host must register (login, refresh, logout: brute-force protection).</summary>
+    /// <summary>Strict rate-limit policy the host must register (login, registration: password brute-force protection).</summary>
     public const string AuthenticationRateLimitPolicy = "authentication";
 
+    /// <summary>Wider rate-limit policy the host must register (refresh, logout: token-bearing, not guessable).</summary>
+    public const string TokenRefreshRateLimitPolicy = "token-refresh";
+
+    /// <summary>Data and provisioning services. Used by every host (API and Worker).</summary>
     public static IServiceCollection AddIdentityModule(this IServiceCollection services)
     {
-        services.AddOptions<JwtOptions>().BindConfiguration(JwtOptions.SectionName).ValidateOnStart();
-        services.AddSingleton<IValidateOptions<JwtOptions>, JwtOptionsValidator>();
-
         services.AddModuleDbContext<IdentityModuleDbContext>(IdentityModuleDbContext.Schema);
 
         services.AddSingleton<IPasswordHasher<User>, PasswordHasher<User>>();
+        services.AddScoped<IIdentityProvisioning, IdentityProvisioning>();
+        services.AddScoped<IAgencyMemberDirectory, AgencyMemberDirectory>();
+        services.AddValidatorsFromAssemblyContaining<AuthService>(includeInternalTypes: true);
+
+        return services;
+    }
+
+    /// <summary>Sign-in, tokens, JWT validation and authorization policies. API host only.</summary>
+    public static IServiceCollection AddIdentityAuthentication(this IServiceCollection services)
+    {
+        services.AddOptions<JwtOptions>().BindConfiguration(JwtOptions.SectionName).ValidateOnStart();
+        services.AddSingleton<IValidateOptions<JwtOptions>, JwtOptionsValidator>();
         services.AddSingleton<TokenService>();
         services.AddScoped<AuthService>();
-        services.AddScoped<IIdentityProvisioning, IdentityProvisioning>();
-        services.AddValidatorsFromAssemblyContaining<AuthService>(includeInternalTypes: true);
+        services.AddScoped<SecondFactor>();
+        services.AddScoped<AccountService>();
+        services.AddScoped<MemberService>();
+        services.AddOptions<WebClientOptions>().BindConfiguration(WebClientOptions.SectionName);
+
+        // Encrypts TOTP secrets and MFA challenges. The host configures key persistence (ConfigureAgencyHubDataProtection).
+        services.AddDataProtection();
 
         services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
         services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)

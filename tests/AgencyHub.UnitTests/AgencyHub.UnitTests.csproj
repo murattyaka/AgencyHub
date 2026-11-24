@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <IsPackable>false</IsPackable>
     <OutputType>Exe</OutputType>
@@ -7,7 +7,23 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\BuildingBlocks\AgencyHub.Infrastructure\AgencyHub.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Identity\AgencyHub.Modules.Identity\AgencyHub.Modules.Identity.csproj" />
     <ProjectReference Include="..\..\src\Modules\Website\AgencyHub.Modules.Website\AgencyHub.Modules.Website.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Work\AgencyHub.Modules.Work\AgencyHub.Modules.Work.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Automation\AgencyHub.Modules.Automation\AgencyHub.Modules.Automation.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Customization\AgencyHub.Modules.Customization\AgencyHub.Modules.Customization.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Settings\AgencyHub.Modules.Settings\AgencyHub.Modules.Settings.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Domains\AgencyHub.Modules.Domains\AgencyHub.Modules.Domains.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Insights\AgencyHub.Modules.Insights\AgencyHub.Modules.Insights.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Traffic\AgencyHub.Modules.Traffic\AgencyHub.Modules.Traffic.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Crm\AgencyHub.Modules.Crm\AgencyHub.Modules.Crm.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Sales\AgencyHub.Modules.Sales\AgencyHub.Modules.Sales.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Finance\AgencyHub.Modules.Finance\AgencyHub.Modules.Finance.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Integrations\AgencyHub.Modules.Integrations\AgencyHub.Modules.Integrations.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Monitoring\AgencyHub.Modules.Monitoring\AgencyHub.Modules.Monitoring.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Seo\AgencyHub.Modules.Seo\AgencyHub.Modules.Seo.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Security\AgencyHub.Modules.Security\AgencyHub.Modules.Security.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Performance\AgencyHub.Modules.Performance\AgencyHub.Modules.Performance.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="coverlet.collector" />

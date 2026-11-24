@@ -1,0 +1,98 @@
+.actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.row-between {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.card {
+  border: 1px solid var(--ah-border, rgba(127, 127, 127, 0.25));
+  border-radius: 12px;
+  padding: 14px 16px;
+  margin-bottom: 16px;
+}
+.card h2 {
+  font-size: 1rem;
+  margin: 0 0 12px;
+}
+.scroll {
+  overflow-x: auto;
+}
+table.list {
+  width: 100%;
+  border-collapse: collapse;
+}
+table.list th,
+table.list td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--ah-border, rgba(127, 127, 127, 0.18));
+  text-align: left;
+  vertical-align: top;
+}
+.r,
+td.num,
+th.num {
+  text-align: right !important;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.neg {
+  color: #c62828;
+}
+.warn-text {
+  color: #b26a00;
+}
+.chip.Issued {
+  background: rgba(36, 87, 230, 0.15);
+  color: var(--ah-primary, #2457e6);
+}
+.chip.Paid,
+.chip.Active {
+  background: rgba(46, 125, 50, 0.15);
+  color: #2e7d32;
+}
+.chip.Cancelled {
+  background: rgba(198, 40, 40, 0.12);
+  color: #c62828;
+}
+.chip.Queued,
+.chip.Submitted {
+  background: rgba(36, 87, 230, 0.15);
+  color: var(--ah-primary, #2457e6);
+}
+.chip.Delivered,
+.chip.Accepted {
+  background: rgba(46, 125, 50, 0.15);
+  color: #2e7d32;
+}
+.chip.Rejected,
+.chip.Failed {
+  background: rgba(198, 40, 40, 0.12);
+  color: #c62828;
+}
+.chip.Return {
+  background: rgba(178, 106, 0, 0.15);
+  color: #b26a00;
+}
+.pre {
+  white-space: pre-line;
+}
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  .page {
+    padding: 0;
+  }
+  .card {
+    border: none;
+    color: #000;
+  }
+}

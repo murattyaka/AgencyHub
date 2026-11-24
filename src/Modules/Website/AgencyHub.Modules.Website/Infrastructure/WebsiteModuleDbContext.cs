@@ -54,4 +54,42 @@ internal sealed class WebsiteDirectory : IWebsiteDirectory
 
     public Task<bool> AnyForProjectAsync(Guid projectId, CancellationToken cancellationToken) =>
         _db.Websites.AnyAsync(w => w.ProjectId == projectId, cancellationToken);
+
+    public async Task<IReadOnlyList<WebsiteSummary>> GetSummariesAsync(IReadOnlyCollection<Guid>? ids, CancellationToken cancellationToken)
+    {
+        var query = _db.Websites.AsNoTracking();
+        if (ids is not null)
+        {
+            if (ids.Count == 0)
+            {
+                return [];
+            }
+
+            query = query.Where(w => ids.Contains(w.Id));
+        }
+
+        return await query.OrderBy(w => w.Name).Select(w => new WebsiteSummary(w.Id, w.Name, w.Url, w.ProjectId)).ToListAsync(cancellationToken);
+    }
+}
+
+internal sealed class WebsiteMonitoringTargets : IWebsiteMonitoringTargets
+{
+    private readonly WebsiteModuleDbContext _db;
+
+    public WebsiteMonitoringTargets(WebsiteModuleDbContext db)
+    {
+        _db = db;
+    }
+
+    /// <summary>
+    /// SECURITY REVIEWED: bypasses the tenant filter on purpose (platform scheduler, no user request involved).
+    /// Returns only the data needed to schedule checks; each check runs in its own tenant scope.
+    /// </summary>
+    public async Task<IReadOnlyList<MonitoringTarget>> ListActiveAsync(CancellationToken cancellationToken) =>
+        await _db.Websites
+            .IgnoreQueryFilters([TenantAwareDbContext.TenantFilterName])
+            .AsNoTracking()
+            .Where(w => w.Status == WebsiteStatus.Active)
+            .Select(w => new MonitoringTarget(w.Id, w.AgencyId, w.Name, w.Url, w.Host))
+            .ToListAsync(cancellationToken);
 }

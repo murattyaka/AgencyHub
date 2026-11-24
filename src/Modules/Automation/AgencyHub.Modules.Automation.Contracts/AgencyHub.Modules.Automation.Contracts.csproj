@@ -1,0 +1,3 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Public surface of the Automation module: other modules report business events through IAutomationEventPublisher. -->
+</Project>

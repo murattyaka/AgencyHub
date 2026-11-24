@@ -1,0 +1,108 @@
+<mat-sidenav-container class="shell">
+  <mat-sidenav
+    #drawer
+    class="sidenav"
+    [mode]="isHandset() ? 'over' : 'side'"
+    [opened]="!isHandset()"
+    [attr.role]="isHandset() ? 'dialog' : 'navigation'"
+  >
+    <a class="brand" routerLink="/" (click)="isHandset() && drawer.close()">
+      <img class="logo" src="brand/icon-192.png" alt="" width="36" height="36" />
+      <span>Yaka Yazılım</span>
+    </a>
+
+    <nav class="nav" aria-label="Ana menü">
+      @for (group of navigation(); track group.label) {
+        @let expanded = !group.label || isOpen(group.label);
+        @if (group.label) {
+          <button
+            type="button"
+            class="group-toggle"
+            [class.has-active]="!expanded && activeGroup() === group.label"
+            [attr.aria-expanded]="expanded"
+            [attr.aria-controls]="'nav-group-' + $index"
+            (click)="toggle(group.label)"
+          >
+            <span class="group-label">{{ group.label }}</span>
+            @if (!expanded && activeGroup() === group.label) {
+              <span class="active-dot" aria-hidden="true"></span>
+            }
+            <span class="chevron" [class.open]="expanded" aria-hidden="true">›</span>
+          </button>
+        }
+        @if (expanded) {
+          <div class="group-items" [id]="'nav-group-' + $index">
+            @for (item of group.items; track item.path) {
+              <a
+                class="nav-item"
+                [routerLink]="item.path"
+                routerLinkActive="active"
+                [routerLinkActiveOptions]="{ exact: item.path === '/' || !!item.exact }"
+                (click)="isHandset() && drawer.close()"
+              >
+                <app-icon [name]="item.icon" />
+                <span class="nav-label">{{ item.label }}</span>
+                @if (item.planned) {
+                  <span class="soon-dot" aria-label="Yakında"></span>
+                }
+              </a>
+            }
+          </div>
+        }
+      }
+    </nav>
+
+    @if (auth.user(); as user) {
+      <div class="sidebar-user">
+        <span class="avatar" aria-hidden="true">{{ initials() }}</span>
+        <span class="who">
+          <span class="name">{{ user.displayName }}</span>
+          <span class="role">{{ roleLabel() }}</span>
+        </span>
+      </div>
+    }
+  </mat-sidenav>
+
+  <mat-sidenav-content class="content">
+    <header class="topbar">
+      @if (isHandset()) {
+        <button mat-icon-button type="button" aria-label="Menüyü aç/kapat" (click)="drawer.toggle()">
+          <app-icon name="menu" />
+        </button>
+      }
+      <span class="spacer"></span>
+
+      <button
+        mat-icon-button
+        type="button"
+        (click)="theme.toggle()"
+        [matTooltip]="theme.mode() === 'dark' ? 'Açık temaya geç' : 'Koyu temaya geç'"
+        [attr.aria-label]="theme.mode() === 'dark' ? 'Açık temaya geç' : 'Koyu temaya geç'"
+      >
+        <app-icon [name]="theme.mode() === 'dark' ? 'sun' : 'moon'" />
+      </button>
+
+      @if (auth.user(); as user) {
+        <button mat-button type="button" class="user-button" [matMenuTriggerFor]="userMenu" aria-label="Kullanıcı menüsü">
+          <span class="avatar small" aria-hidden="true">{{ initials() }}</span>
+          <span class="user-name">{{ user.displayName }}</span>
+        </button>
+        <mat-menu #userMenu="matMenu" xPosition="before">
+          <div class="menu-info" mat-menu-item disabled>
+            {{ user.email }} · {{ roleLabel() }}
+          </div>
+          <a mat-menu-item routerLink="/account">
+            <span class="menu-row"><app-icon name="settings" /> Hesabım ve güvenlik</span>
+          </a>
+          <button mat-menu-item type="button" (click)="auth.logout()">
+            <span class="menu-row"><app-icon name="logout" /> Çıkış yap</span>
+          </button>
+        </mat-menu>
+      }
+    </header>
+
+    <main>
+      <router-outlet />
+    </main>
+  </mat-sidenav-content>
+</mat-sidenav-container>

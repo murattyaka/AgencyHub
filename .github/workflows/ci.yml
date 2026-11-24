@@ -1,0 +1,61 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      sqlserver:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: "Y"
+          # Throw-away password for the ephemeral CI container only (never a real credential).
+          MSSQL_SA_PASSWORD: ${{ secrets.CI_SQL_PASSWORD || 'Ci-Only-Passw0rd!' }}
+        ports:
+          - 1433:1433
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P \"$MSSQL_SA_PASSWORD\" -Q 'SELECT 1'"
+          --health-interval 10s --health-timeout 5s --health-retries 20
+    env:
+      AGENCYHUB_TEST_SQLSERVER: localhost,1433
+      AGENCYHUB_TEST_SQLUSER: sa
+      AGENCYHUB_TEST_SQLPASSWORD: ${{ secrets.CI_SQL_PASSWORD || 'Ci-Only-Passw0rd!' }}
+      DOTNET_NOLOGO: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - run: dotnet restore AgencyHub.slnx
+      - run: dotnet build AgencyHub.slnx --no-restore -c Release
+      - name: Unit tests
+        run: dotnet test --project tests/AgencyHub.UnitTests --no-build -c Release
+      - name: Architecture tests
+        run: dotnet test --project tests/AgencyHub.ArchitectureTests --no-build -c Release
+      - name: Integration tests (real SQL Server)
+        run: dotnet test --project tests/AgencyHub.Api.IntegrationTests --no-build -c Release
+
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npx ng build
+      - run: npx ng test --watch=false

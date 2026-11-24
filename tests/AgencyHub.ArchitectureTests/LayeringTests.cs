@@ -1,4 +1,4 @@
-﻿using System.Reflection;
+using System.Reflection;
 using AgencyHub.Infrastructure.Persistence;
 using AgencyHub.SharedKernel.Domain;
 using Microsoft.EntityFrameworkCore;
@@ -38,7 +38,11 @@ public sealed class LayeringTests
     public void All_expected_modules_are_discovered()
     {
         Assert.Equal(
-            ["AgencyHub.Modules.Agency", "AgencyHub.Modules.Client", "AgencyHub.Modules.Identity", "AgencyHub.Modules.Project", "AgencyHub.Modules.Website"],
+            [
+                "AgencyHub.Modules.Actions", "AgencyHub.Modules.Agency", "AgencyHub.Modules.Automation", "AgencyHub.Modules.Client", "AgencyHub.Modules.Crm", "AgencyHub.Modules.Customization", "AgencyHub.Modules.Domains", "AgencyHub.Modules.Finance", "AgencyHub.Modules.Identity", "AgencyHub.Modules.Insights", "AgencyHub.Modules.Integrations",
+                "AgencyHub.Modules.Monitoring", "AgencyHub.Modules.Performance", "AgencyHub.Modules.Project", "AgencyHub.Modules.Sales", "AgencyHub.Modules.Security", "AgencyHub.Modules.Seo", "AgencyHub.Modules.Settings", "AgencyHub.Modules.Traffic",
+                "AgencyHub.Modules.Website", "AgencyHub.Modules.Work",
+            ],
             ModuleAssemblies.Select(Name).Order(StringComparer.Ordinal));
     }
 
@@ -110,8 +114,9 @@ public sealed class LayeringTests
     [MemberData(nameof(Modules))]
     public void Module_domain_has_no_framework_dependencies(string module)
     {
+        // Exact namespace match: a prefix match would also catch e.g. "AgencyHub.Modules.Domains.DomainsModule".
         var result = Types.InAssembly(Assembly.Load(module))
-            .That().ResideInNamespace($"{module}.Domain")
+            .That().ResideInNamespaceMatching($@"^{System.Text.RegularExpressions.Regex.Escape(module)}\.Domain(\.|$)")
             .ShouldNot()
             .HaveDependencyOnAny("Microsoft.EntityFrameworkCore", "Microsoft.AspNetCore", "AgencyHub.Infrastructure")
             .GetResult();
@@ -129,6 +134,19 @@ public sealed class LayeringTests
             .And().DoNotResideInNamespace($"{module}.Infrastructure.Migrations")
             .And().DoNotHaveNameEndingWith("Module")
             .Should().NotBePublic()
+            .GetResult();
+
+        Assert.True(result.IsSuccessful, Describe(result));
+    }
+
+    [Theory]
+    [MemberData(nameof(Modules))]
+    public void Modules_never_call_urls_without_the_ssrf_safe_client(string module)
+    {
+        // User-supplied URLs may only be fetched through AgencyHub.Infrastructure.Outbound (SSRF layer 2).
+        var result = Types.InAssembly(Assembly.Load(module))
+            .ShouldNot()
+            .HaveDependencyOnAny("System.Net.Http", "System.Net.WebClient", "System.Net.Sockets")
             .GetResult();
 
         Assert.True(result.IsSuccessful, Describe(result));
