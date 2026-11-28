@@ -4,6 +4,10 @@ Biçim: [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/). Sürümleme: S
 
 ## [Unreleased]
 
+### Eklendi – 2026-11-28
+- **Kayıtlı görünümler Müşteriler ve Adaylar listelerinde** (arama + durum, adaylarda sahip). Kayıtlı JSON uygulanırken doğrulanır (`view-state.ts`); geçersiz değerler yok sayılır.
+- **Giden webhook yeniden denemesi:** geçici hatalarda (bağlantı/zaman aşımı, HTTP 408/429/5xx) en fazla `Automation:WebhookMaxAttempts` (varsayılan 3, üst sınır 5) deneme, aralar `Automation:WebhookRetryDelaySeconds` (varsayılan 2 sn) ile katlanarak artar; aynı teslimat kimliği kullanılır. SSRF nedeniyle reddedilen adresler asla yeniden denenmez. 18 yeni birim testi.
+
 ### Eklendi – 2026-11-24 (Saat dilimi, ADR-049)
 - **Saat dilimi ayarı** (Ayarlar → Görünüm ve bölge): Türkiye (varsayılan), Londra, Berlin, Atina, Dubai, Bakü, New York, Los Angeles ve UTC. Zamanlanmış akışlar, `{{runDate}}` ve bekleme/onay mesajlarındaki saatler, görev bitiş tarihleri, günlük finans otomasyonu (bugün, çalışma saati, takip görevi saati), haftalık rapor, web'de "bugün" ve tarih/saat gösterimi ajansın saat dilimine göre çalışır; yaz saati geçişleri yerel saati korur.
 - Dilim değişince zamanlanmış akışların sıradaki çalışması yeni dilimde yeniden planlanır (en geç birkaç dakika içinde). Migration `WorkflowScheduleZone` (`Workflows.ScheduleZoneId`).

@@ -36,6 +36,12 @@ internal sealed class AutomationOptions
 
     /// <summary>Finished runs only; waiting runs are kept until they end.</summary>
     public int RunRetentionDays { get; set; } = 90;
+
+    /// <summary>Outgoing webhooks: attempts per step (1 = no retry, at most 5) for temporary failures.</summary>
+    public int WebhookMaxAttempts { get; set; } = 3;
+
+    /// <summary>Seconds before the 2nd attempt; each further attempt waits one more multiple.</summary>
+    public int WebhookRetryDelaySeconds { get; set; } = 2;
 }
 
 internal enum StepStatus

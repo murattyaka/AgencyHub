@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, inject } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -18,6 +18,8 @@ import { confirm } from '../../shared/confirm-dialog';
 import { clientStatusLabels, entries } from '../../shared/labels';
 import { Notifier } from '../../shared/notifier.service';
 import { PagedList } from '../../shared/paged-list';
+import { pickOneOf, pickText } from '../../shared/view-state';
+import { SavedViews } from '../customization/saved-views';
 import { ClientDialog } from './client-dialog';
 
 @Component({
@@ -32,6 +34,7 @@ import { ClientDialog } from './client-dialog';
     MatSelectModule,
     MatButtonModule,
     MatProgressBarModule,
+    SavedViews,
   ],
   template: `
     <section class="page">
@@ -56,6 +59,7 @@ import { ClientDialog } from './client-dialog';
             }
           </mat-select>
         </mat-form-field>
+        <app-saved-views page="clients" [state]="viewState()" (apply)="applyView($event)" />
       </div>
 
       <div class="table-card">
@@ -130,6 +134,15 @@ export class ClientsPage {
   protected readonly list = new PagedList<Client, ClientStatus | null>(null, (state) =>
     this.api.list({ search: state.search, status: state.filter, page: state.pageIndex + 1, pageSize: state.pageSize }),
   );
+
+  /** The filters a saved view stores. */
+  protected readonly viewState = computed(() => ({ search: this.list.search(), status: this.list.filter() }));
+
+  /** A saved view replaces the filters; unknown values fall back to the defaults (null = the built-in view). */
+  protected applyView(state: { search?: unknown; status?: unknown } | null): void {
+    this.list.setSearch(pickText(state?.search, 100));
+    this.list.setFilter(state?.status === null || state?.status === undefined ? null : pickOneOf(state.status, this.statuses.map((s) => s.value as ClientStatus), 'Active' as ClientStatus));
+  }
 
   protected statusLabel(status: ClientStatus): string {
     return clientStatusLabels[status];

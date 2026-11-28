@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -30,6 +30,8 @@ import { LOOKUP_PAGE } from '../../shared/lookups';
 import { Notifier } from '../../shared/notifier.service';
 import { CrmNav } from './crm-nav';
 import { ActivityDialog, ActivityDialogData, ConvertDialog, ConvertDialogData, LeadDialog, LeadDialogData, NamedRef, askReason } from './crm-dialogs';
+import { pickId, pickOneOf, pickText } from '../../shared/view-state';
+import { SavedViews } from '../customization/saved-views';
 
 type LeadFilter = LeadStatus | 'open' | 'all';
 
@@ -47,6 +49,7 @@ type LeadFilter = LeadStatus | 'open' | 'all';
     MatButtonModule,
     MatProgressBarModule,
     CrmNav,
+    SavedViews,
   ],
   styleUrl: './crm.scss',
   template: `
@@ -86,6 +89,7 @@ type LeadFilter = LeadStatus | 'open' | 'all';
             }
           </mat-select>
         </mat-form-field>
+        <app-saved-views page="leads" [state]="viewState()" (apply)="applyView($event)" />
       </div>
 
       <div class="table-card">
@@ -208,6 +212,19 @@ export class LeadsPage {
       },
       error: (e: unknown) => this.notifier.error(toApiError(e)),
     });
+    this.reload(0);
+  }
+
+  /** The filters a saved view stores. */
+  protected readonly viewState = computed(() => ({ search: this.search(), status: this.status(), ownerId: this.ownerId() }));
+
+  /** A saved view replaces the filters; unknown values fall back to the defaults (null = the built-in view). */
+  protected applyView(state: { search?: unknown; status?: unknown; ownerId?: unknown } | null): void {
+    const allowed = ['open', 'all', ...this.statuses.map((s) => s.value)] as LeadFilter[];
+    this.search.set(pickText(state?.search, 100));
+    this.status.set(pickOneOf(state?.status, allowed, 'open'));
+    const owner = pickId(state?.ownerId);
+    this.ownerId.set(owner && this.users().some((u) => u.userId === owner) ? owner : null);
     this.reload(0);
   }
 

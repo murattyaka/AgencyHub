@@ -27,7 +27,7 @@ Bu dosyada yalnızca **doğrulanmış** durum yer alır. "Tamamlandı" ifadesi; 
 | Canlı doğrulama (F1) | ✅ Demo ajansta panelden: aday ekleme → müşteriye dönüştürme → müşteri kartı (kişi + ₺85.000 fırsat) → gecikmiş arama planlama (yerel saat doğru) → huni sürükle-bırak (%10 → %25) → aktivite tamamlama. Kullanıcının çalışan API'si (eski kod) durdurulmadı; doğrulama yeni build ile ayrı portta (7015/4201) yapıldı. |
 | Canlı doğrulama | ✅ Davet → e-posta → kabul → üye listesi · Aksiyon → görev → atama e-postası → pano · Güvenlik Merkezi: gerçek DNS sorgusu + doğrulama dosyası kontrolü · Alan adı: gerçek RDAP (example.com bitiş 13.08.2027), Cloudflare NS, SPF/DMARC · Rapor (3 site, 46 aksiyon) · Kural tabanlı Danışman · Trafik sayfası |
 | Canlı doğrulanamayanlar | ⚠️ Claude ile analiz (Anthropic API anahtarı), Google GA4/Search Console (OAuth istemcisi), Clarity (proje anahtarı), Teams/Telegram gönderimi (webhook/bot), PageSpeed (anahtar), MFA'nın tarayıcıda tıklanarak denenmesi (entegrasyon testleriyle doğrulandı), CI iş akışı (henüz çalıştırılmadı) |
-| Git | ⚠️ GitHub'da yalnızca Sprint 1 backend'i var. Web, Sprint 2, V2, Sprint 3, V3–V6, F1 (CRM), F2 (Teklif), F3 (Finans), F4 (Otomasyon), F5 (e-Fatura), ürün adı/logo, Akış Stüdyosu (1., 2. ve 4. aşama), kodsuz özelleştirme (3. aşama) ve Ayarlar **commit edilmedi**. |
+| Git | 🟡 Yerel `main` dalında 2 commit var: `fb7464a` (Sprint 1) ve `248bd97` (web, tüm iş modülleri, Akış Stüdyosu, özelleştirme, Ayarlar, saat dilimi; 506 dosya). **Push edilmedi** (uzak depo `origin` = github.com/murattyaka/AgencyHub; GitHub'da hâlâ yalnızca Sprint 1 var). CI iş akışı henüz çalıştırılmadı. |
 
 ## Bu turun iş durumu
 
@@ -151,7 +151,7 @@ Bu dosyada yalnızca **doğrulanmış** durum yer alır. "Tamamlandı" ifadesi; 
 67. **Akış Stüdyosu olayları outbox değil:** olay, iş kaydı kaydedildikten sonra ayrı yazılır; arada süreç çökerse olay kaybolabilir (ADR-044'te kabul edildi). Eylemler yeniden denenmez; yarıda kalan çalıştırma "Hata" olur ve bazı eylemler yapılmış olabilir.
 68. Akış Stüdyosu tek Worker varsayıyor (teknik borç 20); iki Worker aynı olayı işlerse `(WorkflowId, EventId)` tekilliği ikinciyi durdurur, ama zamanlama satırı ikisinde de güncellenebilir.
 69. Akış eylemleri yeni olay üretmez (döngü yok); 2. aşamada eklenirse derinlik sınırı gerekir. Akış ayarlarında üye silinirse yayın reddedilir ama yayındaki sürüm çalışırken o adım hata verir (bilinçli).
-71. **Giden webhook yeniden denenmez:** karşı sistem geçici olarak kapalıysa adım "Hata" olur ve akış durur; alıcı başına hız sınırı yok.
+71. **Giden webhook:** geçici hatalarda yeniden denenir (`Automation:WebhookMaxAttempts`, varsayılan 3); tüm denemeler bitince adım "Hata" olur. Alıcı başına hız sınırı yok.
 72. Güncel veri yenileyici (bekleme/onaydan sonra) yalnızca "Fatura kesildi" olayında var; diğer olaylarda veriler olay anındaki haliyle kalır.
 73. Gelen webhook IP sınırı `RemoteIpAddress`'e göre; reverse proxy arkasında `ForwardedHeaders` yapılandırılmazsa tüm istekler tek IP sayılır (teknik borç 59 ile aynı konu).
 74. Onay e-postası başarısız olursa yeniden denenmez (istek "Onaylarım"da yine görünür); menüde bekleyen onay sayısı rozeti yok (API `pending-count` hazır).
@@ -188,8 +188,8 @@ Bu dosyada yalnızca **doğrulanmış** durum yer alır. "Tamamlandı" ifadesi; 
 10. **P-16 kalan ön muhasebe kararları:** gerçek e-Fatura/e-Arşiv entegratörü + test hesabı (F5 adaptörü için), stok, muhasebe programına doğrudan aktarım, online tahsilat, kapsam (tüm ajanslar mı).
 
 ## Sonraki öncelikler
-1. Commit + push ve CI'nin ilk koşusu
-1a. Akış Stüdyosu yol haritası tamam (1–4). Kalanlar: 2b, 3b ve 4b (özel alanla filtreleme, görünümlerin diğer listelere eklenmesi, CAPTCHA kararı, giden webhook yeniden denemesi)
+1. Push ve CI'nin ilk koşusu (commit 248bd97 yerelde hazır)
+1a. Akış Stüdyosu yol haritası tamam (1–4). Kalanlar: 2b, 3b ve 4b (özel alanla filtreleme, CAPTCHA kararı). Görünümler Görevler/Müşteriler/Adaylar'da, giden webhook yeniden denemesi tamam. Testler: backend 807/807, web 118/118.
 1b. F5 gerçek entegratör adaptörü (entegratör seçimi + test hesabı, P-16) · production SMTP (P-11; müşteri hatırlatmaları ve özet için gerekli)
 2. Anahtarların tanımlanıp Claude / Google / Clarity / PSI / Teams-Telegram'ın canlı doğrulanması
 3. Teknik borç 20, 22, 38, 40 (dağıtık kilit, uptime özet tabloları, zamanlayıcı ölçeği, rapor önbelleği)

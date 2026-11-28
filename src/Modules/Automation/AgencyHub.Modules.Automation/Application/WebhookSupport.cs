@@ -11,6 +11,7 @@ using AgencyHub.SharedKernel.Errors;
 using AgencyHub.SharedKernel.Tenancy;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace AgencyHub.Modules.Automation.Application;
 
@@ -89,13 +90,26 @@ internal sealed class WebhookActionExecutor : IActionExecutor
     private readonly AutomationModuleDbContext _db;
     private readonly WorkflowSecrets _secrets;
     private readonly WebhookClient _client;
+    private readonly IOptions<AutomationOptions> _options;
 
-    public WebhookActionExecutor(AutomationModuleDbContext db, WorkflowSecrets secrets, WebhookClient client)
+    public WebhookActionExecutor(AutomationModuleDbContext db, WorkflowSecrets secrets, WebhookClient client, IOptions<AutomationOptions> options)
     {
         _db = db;
         _secrets = secrets;
         _client = client;
+        _options = options;
     }
+
+    /// <summary>
+    /// Worth another try: the other side may be briefly down or busy (no connection, timeout, 408, 429, 5xx). Never retried:
+    /// refused addresses (SSRF policy, DNS) and answers that will not change (other 4xx).
+    /// </summary>
+    internal static bool IsTransient(int? statusCode, string? error) => statusCode is null
+        ? error is not ("Webhook address is not allowed." or "The webhook host resolves to a blocked address." or "The webhook host could not be resolved.")
+        : statusCode is 408 or 429 or >= 500;
+
+    /// <summary>Wait before attempt <paramref name="nextAttempt"/> (2, 3, …): base delay times the attempt number.</summary>
+    internal static TimeSpan RetryDelay(int baseSeconds, int nextAttempt) => TimeSpan.FromSeconds(Math.Max(0, baseSeconds) * Math.Max(1, nextAttempt - 1));
 
     public string Type => AutomationCatalog.WebhookAction;
 
@@ -134,7 +148,23 @@ internal sealed class WebhookActionExecutor : IActionExecutor
             [DeliveryHeader] = $"{context.RunId:N}-{context.Index.ToString(CultureInfo.InvariantCulture)}",
         };
 
-        var response = await _client.PostJsonToPublicHostAsync(uri, body, headers, cancellationToken);
+        // Same delivery id on every attempt, so the receiver can recognise a repeat (idempotency on their side).
+        var maxAttempts = Math.Clamp(_options.Value.WebhookMaxAttempts, 1, 5);
+        TrustedApiResponse response;
+        var attempt = 1;
+        while (true)
+        {
+            response = await _client.PostJsonToPublicHostAsync(uri, body, headers, cancellationToken);
+            if (attempt >= maxAttempts || !IsTransient(response.StatusCode, response.Error) || response.StatusCode is >= 200 and < 300)
+            {
+                break;
+            }
+
+            attempt++;
+            await Task.Delay(RetryDelay(_options.Value.WebhookRetryDelaySeconds, attempt), cancellationToken);
+        }
+
+        var tries = attempt > 1 ? $" ({attempt.ToString(CultureInfo.InvariantCulture)}. denemede)" : string.Empty;
         if (response.StatusCode is null)
         {
             throw new ActionFailedException(response.Error switch
@@ -149,10 +179,10 @@ internal sealed class WebhookActionExecutor : IActionExecutor
 
         if (response.StatusCode is < 200 or >= 300)
         {
-            throw new ActionFailedException($"Karşı sistem HTTP {response.StatusCode.Value.ToString(CultureInfo.InvariantCulture)} yanıtı verdi.");
+            throw new ActionFailedException($"Karşı sistem HTTP {response.StatusCode.Value.ToString(CultureInfo.InvariantCulture)} yanıtı verdi{tries}.");
         }
 
-        return $"Gönderildi (HTTP {response.StatusCode.Value.ToString(CultureInfo.InvariantCulture)}).";
+        return $"Gönderildi (HTTP {response.StatusCode.Value.ToString(CultureInfo.InvariantCulture)}{(attempt > 1 ? $", {attempt.ToString(CultureInfo.InvariantCulture)}. denemede" : string.Empty)}).";
     }
 }
 

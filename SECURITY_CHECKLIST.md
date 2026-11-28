@@ -194,7 +194,8 @@ Durum: ✅ uygulandı ve testli · 🟡 uygulandı, test eksik · ⏳ bekliyor �
 - ✅ **Anahtar saklama:** tetikleme ve imza anahtarları ayrı (giden isteği alan sistem akışı tetikleyemez), Data Protection ile şifreli, yalnızca Sahip/Yönetici görür ve yeniler; başka ajans 404 (testli).
 - ✅ **Onay yetkisi:** istek yalnızca hedef kişiye (ya da "yöneticiler" seçiliyse Sahip/Yöneticilere) görünür ve onun kararına açıktır; yönetici başkasına yöneltilmiş isteği karara bağlayamaz (403); izleyici onaycı olamaz; karar bir kez (durum + rowversion), süre dolunca karar kabul edilmez; başka ajans 404 (testli).
 - ✅ **Duraklama güvenliği:** devam eden çalıştırma koşullu güncellemeyle tek motor tarafından sahiplenilir; akış kapatılırsa bekleyen çalıştırmalar devam etmez; en uzun bekleme 90 gün, onay 30 gün; dal içinde dal yok, toplam 30 adım.
-- ⏳ Giden webhook için yeniden deneme ve alıcı başına hız sınırı yok; canlıda gerçek alıcıyla denenmedi.
+- ✅ Giden webhook yeniden denemesi yalnızca geçici hatalarda (bağlantı, 408/429/5xx), sınırlı sayıda ve aynı teslimat kimliğiyle; SSRF nedeniyle reddedilen/çözülemeyen adresler asla yeniden denenmez (testli).
+- ⏳ Giden webhook için alıcı başına hız sınırı yok; canlıda gerçek alıcıyla denenmedi.
 
 ### 6h-5. Saat dilimi (ADR-049)
 - ✅ Dilim yalnızca katalogdaki beyaz listeden seçilebilir (sunucu doğrular; kullanıcı girdisi `TimeZoneInfo`'ya doğrudan geçmez; bilinmeyen kimlik 400 ve çözümlemede Türkiye'ye düşer). Web yalnızca `Intl` ile geçerli kimliği uygular.
