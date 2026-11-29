@@ -45,6 +45,7 @@ import { confirm } from '../../shared/confirm-dialog';
 import { Notifier } from '../../shared/notifier.service';
 import { ConditionEditor } from './condition-editor';
 import { StepList } from './step-list';
+import { diffDefinitions } from './flow-diff';
 import { FlowCanvas } from './flow-canvas';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { zoneLabel } from '../../core/region';
@@ -283,6 +284,17 @@ const DAYS_OF_MONTH = Array.from({ length: 28 }, (_, i) => i + 1);
           </div>
         </div>
       </header>
+
+      @if (changes().length > 0) {
+        <details class="panel">
+          <summary>Yayındaki sürümden farklar ({{ changes().length }}, kayıtlı taslağa göre)</summary>
+          <ul>
+            @for (c of changes(); track $index) {
+              <li>{{ c.kind === 'added' ? '＋' : c.kind === 'removed' ? '－' : '～' }} {{ c.text }}</li>
+            }
+          </ul>
+        </details>
+      }
 
       @if (catalog(); as cat) {
         @if (allErrors().length > 0) {
@@ -711,6 +723,14 @@ export class WorkflowEditorPage implements OnInit {
   protected readonly description = signal('');
   protected readonly def = signal<WorkflowDefinition>(emptyDefinition());
   protected readonly dirty = signal(false);
+  /** Differences between the published version and the saved draft. */
+  protected readonly changes = computed(() => {
+    const d = this.detail();
+    const cat = this.catalog();
+    return d?.published && d.hasUnpublishedChanges
+      ? diffDefinitions(d.published, d.draft, (t) => cat?.actions.find((a) => a.type === t)?.label ?? t)
+      : [];
+  });
   protected readonly fieldErrors = signal<Record<string, string[]>>({});
   protected readonly testResult = signal<TestResult | null>(null);
   protected readonly testData = signal<Record<string, string>>({});

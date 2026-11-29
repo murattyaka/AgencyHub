@@ -95,6 +95,12 @@ internal static partial class SettingsCatalog
         new(SettingKeys.FinanceRenewalWarningDays, Notifications, "Abonelik yenileme uyarısı",
             "Yenilenmesine bu kadar gün kalan abonelikler için takip açılır.",
             SettingType.Int, SettingScope.Agency, "30", 1, 90, "gün"),
+        new(SettingKeys.FinanceOverdueEventWindowDays, Notifications, "Fatura gecikme tetikleyicisi penceresi (Akış Stüdyosu)",
+            "\"Fatura vadesi geçti\" tetikleyicisi, vadesi son bu kadar gün içinde geçmiş faturalar için çalışır (her fatura için bir kez). Daha eski borçlar tetikleyiciyi çalıştırmaz; böylece ilk kullanımda eski faturalar akışları boğmaz.",
+            SettingType.Int, SettingScope.Agency, "7", 1, 30, "gün"),
+        new(SettingKeys.MonitoringSslWarningDays, Notifications, "SSL sertifikası uyarısı (Akış Stüdyosu)",
+            "Sertifikanın bitmesine bu kadar gün kaldığında \"SSL sertifikası bitiyor\" tetikleyicisi çalışır (her sertifika için bir kez). Aksiyon Merkezi'ndeki SSL bulguları ayrı ve sabit eşiklerle (30 ve 7 gün) çalışır.",
+            SettingType.Int, SettingScope.Agency, "30", 1, 90, "gün"),
 
         new(SettingKeys.AutomationMaxRunsPerHour, Automation, "Akış başına saatlik çalışma sınırı",
             "Bir akış saatte en fazla bu kadar çalışır; fazlası \"Sınır aşıldı\" olarak kaydedilir (olay fırtınalarına karşı koruma).",

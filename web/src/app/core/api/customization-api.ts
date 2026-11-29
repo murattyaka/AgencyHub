@@ -112,6 +112,11 @@ export class CustomFieldsApi {
     return this.http.get<CustomFieldDefinition[]>(this.base, { params: entityType ? { entityType } : {} });
   }
 
+  /** One field of several records (list columns): record id → stored value; records without a value have no entry. */
+  column(entityType: CustomEntityType, key: string, ids: readonly string[]): Observable<Record<string, string>> {
+    return this.http.get<Record<string, string>>(`${this.base}/values/${entityType}`, { params: { key, ids: ids.join(',') } });
+  }
+
   create(input: CustomFieldInput): Observable<CustomFieldDefinition> {
     return this.http.post<CustomFieldDefinition>(this.base, input);
   }

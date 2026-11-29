@@ -108,6 +108,29 @@ public sealed class AutomationTests
     }
 
     [Fact]
+    public void The_overdue_event_has_the_invoice_fields_days_overdue_and_one_key_per_invoice()
+    {
+        var invoice = new Invoice(InvoiceKind.Sales, Guid.NewGuid(),
+            new InvoiceHeader(new BillingValues("Lale Ltd.", null, null, null, null, null), "TRY", 1m, new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 10), 0, null));
+        invoice.ReplaceLines([new InvoiceLineValues(null, "Hizmet", 1, InvoiceUnit.Piece, 1_000m, 0, 20)]);
+        invoice.Issue("FTR-2026-000011", DateTimeOffset.UtcNow);
+        invoice.ApplyPayment(200m);
+
+        var first = InvoiceAutomationData.OverdueEvent(invoice, new DateOnly(2026, 11, 11));
+        var later = InvoiceAutomationData.OverdueEvent(invoice, new DateOnly(2026, 11, 14));
+
+        Assert.Equal("invoice.overdue", first.Type);
+        Assert.Equal(first.SourceKey, later.SourceKey); // the same invoice is stored once
+        Assert.True(first.SourceKey.Length <= 150);
+        Assert.Equal("1", first.Data["daysOverdue"]);
+        Assert.Equal("4", later.Data["daysOverdue"]);
+        Assert.Equal("10.11.2026", first.Data["dueDate"]);
+        Assert.Equal("1000", first.Data["openAmount"]); // 1.200 gross - 200 paid
+        Assert.Equal("PartiallyPaid", first.Data["paymentStatus"]);
+        Assert.Equal("FTR-2026-000011", first.Data["invoiceNumber"]);
+    }
+
+    [Fact]
     public void Subscription_invoice_link_is_only_for_drafts()
     {
         var invoice = new Invoice(InvoiceKind.Sales, Guid.NewGuid(),

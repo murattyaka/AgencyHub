@@ -1,10 +1,11 @@
-﻿using System.Globalization;
+using System.Globalization;
 using System.Net;
 using AgencyHub.Infrastructure;
 using AgencyHub.Infrastructure.Email;
 using AgencyHub.Infrastructure.Persistence;
 using AgencyHub.Modules.Actions.Contracts;
 using AgencyHub.Modules.Automation.Contracts;
+using AgencyHub.Modules.Customization.Contracts;
 using AgencyHub.Modules.Identity.Contracts;
 using AgencyHub.Modules.Project.Contracts;
 using AgencyHub.Modules.Website.Contracts;
@@ -32,7 +33,9 @@ internal sealed record WorkItemListQuery(
     bool? Mine,
     bool? Overdue,
     bool? IncludeClosed,
-    string? Search);
+    string? Search,
+    string? FieldKey = null,
+    string? FieldValue = null);
 
 internal sealed record WorkItemRequest(
     string Title,
@@ -137,6 +140,8 @@ internal sealed class WorkItemListQueryValidator : AbstractValidator<WorkItemLis
     {
         RuleFor(x => x.Status).IsInEnum().When(x => x.Status.HasValue);
         RuleFor(x => x.Search).MaximumLength(100);
+        RuleFor(x => x.FieldKey).MaximumLength(60);
+        RuleFor(x => x.FieldValue).MaximumLength(200);
     }
 }
 
@@ -158,6 +163,8 @@ internal sealed partial class WorkService
     private readonly IValidator<WorkItemListQuery> _listValidator;
     private readonly ILogger<WorkService> _logger;
     private readonly IEnumerable<IAutomationEventPublisher> _automation;
+    private readonly IEnumerable<ICustomFieldFinder> _fieldFinders;
+    private readonly IEnumerable<ICustomValueCleaner> _valueCleaners;
 
     public WorkService(
         WorkModuleDbContext db,
@@ -174,8 +181,12 @@ internal sealed partial class WorkService
         IValidator<LogTimeRequest> timeValidator,
         IValidator<WorkItemListQuery> listValidator,
         ILogger<WorkService> logger,
-        IEnumerable<IAutomationEventPublisher> automation)
+        IEnumerable<IAutomationEventPublisher> automation,
+        IEnumerable<ICustomFieldFinder> fieldFinders,
+        IEnumerable<ICustomValueCleaner> valueCleaners)
     {
+        _valueCleaners = valueCleaners;
+        _fieldFinders = fieldFinders;
         _db = db;
         _currentUser = currentUser;
         _members = members;
@@ -240,6 +251,15 @@ internal sealed partial class WorkService
         {
             var term = query.Search.Trim();
             items = items.Where(i => i.Title.Contains(term) || (i.Description != null && i.Description.Contains(term)));
+        }
+
+        if (!string.IsNullOrWhiteSpace(query.FieldKey) && !string.IsNullOrWhiteSpace(query.FieldValue))
+        {
+            var finder = _fieldFinders.FirstOrDefault();
+            var ids = finder is null
+                ? new List<Guid>()
+                : (await finder.FindAsync(CustomEntityTypes.Task, query.FieldKey.Trim(), query.FieldValue, cancellationToken)).ToList();
+            items = items.Where(i => ids.Contains(i.Id));
         }
 
         // Most urgent first; priority is stored as text, so its rank is spelled out.
@@ -507,6 +527,11 @@ internal sealed partial class WorkService
         var item = await _db.Items.SingleOrDefaultAsync(i => i.Id == id, cancellationToken) ?? throw new NotFoundException("Task", id);
         _db.Items.Remove(item); // history is removed by cascade
         await _db.SaveChangesAsync(cancellationToken);
+        foreach (var cleaner in _valueCleaners)
+        {
+            await cleaner.RemoveAsync(CustomEntityTypes.Task, id, cancellationToken);
+        }
+
         LogDeleted(_logger, id, _currentUser.UserId);
     }
 

@@ -5,6 +5,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\..\BuildingBlocks\AgencyHub.Infrastructure\AgencyHub.Infrastructure.csproj" />
     <ProjectReference Include="..\..\Insights\AgencyHub.Modules.Insights.Contracts\AgencyHub.Modules.Insights.Contracts.csproj" />
+    <ProjectReference Include="..\..\Customization\AgencyHub.Modules.Customization.Contracts\AgencyHub.Modules.Customization.Contracts.csproj" />
     <ProjectReference Include="..\..\Identity\AgencyHub.Modules.Identity.Contracts\AgencyHub.Modules.Identity.Contracts.csproj" />
     <ProjectReference Include="..\..\Website\AgencyHub.Modules.Website.Contracts\AgencyHub.Modules.Website.Contracts.csproj" />
     <ProjectReference Include="..\..\Project\AgencyHub.Modules.Project.Contracts\AgencyHub.Modules.Project.Contracts.csproj" />

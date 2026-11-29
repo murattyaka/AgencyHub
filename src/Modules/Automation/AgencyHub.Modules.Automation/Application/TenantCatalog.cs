@@ -20,7 +20,7 @@ internal sealed record TenantCatalog(IReadOnlyDictionary<string, IReadOnlyList<T
     public static readonly TenantCatalog Empty = new(new Dictionary<string, IReadOnlyList<TriggerField>>(), []);
 
     /// <summary>Events whose data carry a client id (client custom fields are added).</summary>
-    public static readonly IReadOnlyList<string> ClientEvents = [AutomationEventTypes.QuoteAccepted, AutomationEventTypes.InvoiceIssued];
+    public static readonly IReadOnlyList<string> ClientEvents = [AutomationEventTypes.QuoteAccepted, AutomationEventTypes.InvoiceIssued, AutomationEventTypes.InvoiceOverdue];
 
     /// <summary>Events whose data carry a task id (task custom fields are added).</summary>
     public static readonly IReadOnlyList<string> TaskEvents = [AutomationEventTypes.TaskCompleted];

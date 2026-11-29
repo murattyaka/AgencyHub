@@ -117,6 +117,9 @@ export interface ClientInput {
 
 export interface ClientQuery extends PageQuery {
   status?: ClientStatus | null;
+  /** Custom field filter (both needed): the field key and the wanted value. */
+  fieldKey?: string | null;
+  fieldValue?: string | null;
 }
 
 export interface Project {
@@ -144,6 +147,8 @@ export interface ProjectUpdate {
 export interface ProjectQuery extends PageQuery {
   clientId?: string | null;
   status?: ProjectStatus | null;
+  fieldKey?: string | null;
+  fieldValue?: string | null;
 }
 
 export interface Website {

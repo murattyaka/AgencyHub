@@ -58,7 +58,9 @@ public static class FinanceModule
         services.AddScoped<InvoiceIssuer>();
         services.AddScoped<SubscriptionBilling>();
         services.AddScoped<FinanceAutomation>();
-        services.AddScoped<IAutomationDataRefresher, InvoiceAutomationRefresher>(); // Akış Stüdyosu: live invoice state
+        // Akış Stüdyosu: live invoice state after waits and approvals (issued and overdue events carry the same fields).
+        services.AddScoped<IAutomationDataRefresher>(sp => new InvoiceAutomationRefresher(sp.GetRequiredService<FinanceModuleDbContext>(), AutomationEventTypes.InvoiceIssued));
+        services.AddScoped<IAutomationDataRefresher>(sp => new InvoiceAutomationRefresher(sp.GetRequiredService<FinanceModuleDbContext>(), AutomationEventTypes.InvoiceOverdue));
     }
 
     /// <summary>

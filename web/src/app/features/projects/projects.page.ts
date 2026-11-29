@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, inject, input } from '@angular/core';
+import { Component, computed, inject, input, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -19,12 +19,17 @@ import { entries, projectStatusLabels } from '../../shared/labels';
 import { LOOKUP_PAGE, Lookup } from '../../shared/lookups';
 import { Notifier } from '../../shared/notifier.service';
 import { PagedList } from '../../shared/paged-list';
+import { CustomFieldDefinition } from '../../core/api/customization-api';
+import { CustomFieldColumn, formatFieldValue } from '../customization/custom-field-column';
+import { CustomFieldFilter } from '../customization/custom-field-filter';
 import { ProjectDialog, ProjectDialogData } from './project-dialog';
 
 interface ProjectFilter {
   clientId: string | null;
   status: ProjectStatus | null;
 }
+
+const BASE_COLUMNS = ['name', 'client', 'status', 'created', 'actions'];
 
 @Component({
   selector: 'app-projects-page',
@@ -38,6 +43,8 @@ interface ProjectFilter {
     MatSelectModule,
     MatButtonModule,
     MatProgressBarModule,
+    CustomFieldFilter,
+    CustomFieldColumn,
   ],
   template: `
     <section class="page">
@@ -71,6 +78,8 @@ interface ProjectFilter {
             }
           </mat-select>
         </mat-form-field>
+        <app-custom-field-filter entityType="Project" [(fieldKey)]="fieldKey" [(fieldValue)]="fieldValue" (changed)="refresh()" (loaded)="fieldDefs.set($event)" />
+        <app-custom-field-column entityType="Project" [defs]="fieldDefs()" [ids]="rowIds()" [(columnKey)]="columnKey" [(values)]="columnValues" />
       </div>
 
       <div class="table-card">
@@ -100,6 +109,10 @@ interface ProjectFilter {
           <ng-container matColumnDef="created">
             <th mat-header-cell *matHeaderCellDef>Oluşturma</th>
             <td mat-cell *matCellDef="let row">{{ row.createdAtUtc | date: 'mediumDate' }}</td>
+          </ng-container>
+          <ng-container matColumnDef="custom">
+            <th mat-header-cell *matHeaderCellDef>{{ columnDef()?.label }}</th>
+            <td mat-cell *matCellDef="let row">{{ format(columnValues()[row.id]) }}</td>
           </ng-container>
           <ng-container matColumnDef="actions">
             <th mat-header-cell *matHeaderCellDef><span class="cdk-visually-hidden">İşlemler</span></th>
@@ -144,13 +157,26 @@ export class ProjectsPage {
   readonly clientId = input<string>();
 
   protected readonly statuses = entries(projectStatusLabels);
-  protected readonly columns = ['name', 'client', 'status', 'created', 'actions'];
+  protected readonly columnKey = signal<string | null>(null);
+  protected readonly columnValues = signal<Record<string, string>>({});
+  protected readonly rowIds = computed(() => (this.list.result()?.items ?? []).map((r) => r.id));
+  protected readonly columnDef = computed(() => this.fieldDefs().find((d) => d.key === this.columnKey()) ?? null);
+  protected readonly columns = computed(() => (this.columnKey() ? [...BASE_COLUMNS.slice(0, -1), 'custom', 'actions'] : BASE_COLUMNS));
+
+  protected format(value: string | undefined): string {
+    return formatFieldValue(this.columnDef(), value);
+  }
   protected readonly clients = new Lookup<Client>(() => this.clientsApi.list(LOOKUP_PAGE));
+  protected readonly fieldDefs = signal<CustomFieldDefinition[]>([]);
+  protected readonly fieldKey = signal<string | null>(null);
+  protected readonly fieldValue = signal('');
   protected readonly list = new PagedList<Project, ProjectFilter>({ clientId: null, status: null }, (state) =>
     this.api.list({
       search: state.search,
       clientId: state.filter.clientId,
       status: state.filter.status,
+      fieldKey: this.fieldKey(),
+      fieldValue: this.fieldKey() ? this.fieldValue() : null,
       page: state.pageIndex + 1,
       pageSize: state.pageSize,
     }),
@@ -161,6 +187,11 @@ export class ProjectsPage {
     if (clientId) {
       this.list.setFilter({ clientId, status: null });
     }
+  }
+
+  protected refresh(): void {
+    this.list.pageIndex.set(0);
+    this.list.reload();
   }
 
   protected statusLabel(status: ProjectStatus): string {

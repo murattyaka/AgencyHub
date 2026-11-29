@@ -21,6 +21,20 @@ internal static class InvoiceAutomationData
             ["dueDate"] = invoice.DueDate.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture),
         });
 
+    /// <summary>
+    /// "invoice.overdue": same fields as the issued event plus the days past due. One event per invoice
+    /// (the key has no date), so a daily run never repeats it.
+    /// </summary>
+    public static AutomationEvent OverdueEvent(Invoice invoice, DateOnly today)
+    {
+        var issued = IssuedEvent(invoice);
+        var data = new Dictionary<string, string?>(issued.Data)
+        {
+            ["daysOverdue"] = Math.Max(0, today.DayNumber - invoice.DueDate.DayNumber).ToString(CultureInfo.InvariantCulture),
+        };
+        return new AutomationEvent(AutomationEventTypes.InvoiceOverdue, $"invoice-overdue-event:{invoice.Id:N}", data);
+    }
+
     /// <summary>Values that change after issuing (payments, returns, cancellation).</summary>
     public static Dictionary<string, string?> Live(Invoice invoice) => new()
     {
@@ -51,9 +65,13 @@ internal sealed class InvoiceAutomationRefresher : IAutomationDataRefresher
 {
     private readonly FinanceModuleDbContext _db;
 
-    public InvoiceAutomationRefresher(FinanceModuleDbContext db) => _db = db;
+    public InvoiceAutomationRefresher(FinanceModuleDbContext db, string eventType)
+    {
+        _db = db;
+        EventType = eventType;
+    }
 
-    public string EventType => AutomationEventTypes.InvoiceIssued;
+    public string EventType { get; }
 
     public async Task<IReadOnlyDictionary<string, string?>?> RefreshAsync(IReadOnlyDictionary<string, string?> data, CancellationToken cancellationToken)
     {

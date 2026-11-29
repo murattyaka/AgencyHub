@@ -1,6 +1,7 @@
 ﻿using System.Globalization;
 using System.Net;
 using AgencyHub.Infrastructure.Email;
+using AgencyHub.Modules.Automation.Contracts;
 using AgencyHub.Modules.Crm.Contracts;
 using AgencyHub.Modules.Finance.Domain;
 using AgencyHub.Modules.Finance.Infrastructure;
@@ -39,6 +40,7 @@ internal sealed record AutomationResult(
 internal sealed partial class FinanceAutomation
 {
     private const int MaxPeriodsPerRun = 12;
+    internal const int OverdueEventWindowDays = 7;
     private const int DefaultOverdueTaskDays = 7;
     private const int DefaultQuoteWarningDays = 3;
     private const int DefaultRenewalWarningDays = 30;
@@ -47,6 +49,7 @@ internal sealed partial class FinanceAutomation
     private int _overdueTaskDays = DefaultOverdueTaskDays;
     private int _quoteWarningDays = DefaultQuoteWarningDays;
     private int _renewalWarningDays = DefaultRenewalWarningDays;
+    private int _overdueEventWindowDays = OverdueEventWindowDays;
     private TimeZoneInfo _zone = AgencyTimeZone.Resolve(null);
 
     private readonly FinanceModuleDbContext _db;
@@ -57,6 +60,7 @@ internal sealed partial class FinanceAutomation
     private readonly IAgencyNameProvider _agencyName;
     private readonly IEmailSender _email;
     private readonly IEnumerable<ISettingsReader> _settings;
+    private readonly IEnumerable<IAutomationEventPublisher> _automation;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<FinanceAutomation> _logger;
 
@@ -69,9 +73,11 @@ internal sealed partial class FinanceAutomation
         IAgencyNameProvider agencyName,
         IEmailSender email,
         IEnumerable<ISettingsReader> settings,
+        IEnumerable<IAutomationEventPublisher> automation,
         TimeProvider timeProvider,
         ILogger<FinanceAutomation> logger)
     {
+        _automation = automation;
         _db = db;
         _billing = billing;
         _crm = crm;
@@ -101,6 +107,7 @@ internal sealed partial class FinanceAutomation
         _overdueTaskDays = s.GetInt(SettingKeys.FinanceOverdueTaskDays, DefaultOverdueTaskDays);
         _quoteWarningDays = s.GetInt(SettingKeys.FinanceQuoteWarningDays, DefaultQuoteWarningDays);
         _renewalWarningDays = s.GetInt(SettingKeys.FinanceRenewalWarningDays, DefaultRenewalWarningDays);
+        _overdueEventWindowDays = s.GetInt(SettingKeys.FinanceOverdueEventWindowDays, OverdueEventWindowDays);
         _zone = s.TimeZone;
     }
 
@@ -111,6 +118,7 @@ internal sealed partial class FinanceAutomation
         var settings = await _db.Settings.AsNoTracking().SingleOrDefaultAsync(ct);
         var (drafts, issued, subscriptionErrors) = await BillSubscriptionsAsync(today, ct);
         var tasks = await CreateCrmTasksAsync(today, ct);
+        await PublishOverdueEventsAsync(today, ct);
         var (sent, failed) = settings?.ClientRemindersEnabled == true ? await SendRemindersAsync(today, settings.InvoiceNotes, ct) : (0, 0);
         var digest = settings?.TeamDigestEnabled != false && await SendDigestAsync(today, ct);
 
@@ -158,6 +166,35 @@ internal sealed partial class FinanceAutomation
         }
 
         return (drafts, issued, errors);
+    }
+
+    // ---- Akış Stüdyosu ------------------------------------------------------------------------------
+
+    /// <summary>
+    /// Sales invoices that went overdue within the last days of the agency setting (default <see cref="OverdueEventWindowDays"/>) are reported once as
+    /// "invoice.overdue" (the event key has no date). The window keeps the first run after an upgrade or an outage
+    /// from flooding workflows with old debts.
+    /// </summary>
+    private async Task PublishOverdueEventsAsync(DateOnly today, CancellationToken ct)
+    {
+        if (!_automation.Any())
+        {
+            return;
+        }
+
+        var from = today.AddDays(-_overdueEventWindowDays);
+        var overdue = await _db.Invoices.AsNoTracking()
+            .Where(i => i.Kind == InvoiceKind.Sales && i.Status == InvoiceStatus.Issued && i.DueDate < today && i.DueDate >= from
+                && i.GrandTotal - i.PaidAmount - i.ReturnedAmount > 0)
+            .OrderBy(i => i.DueDate).Take(200)
+            .ToListAsync(ct);
+        foreach (var invoice in overdue)
+        {
+            foreach (var publisher in _automation)
+            {
+                await publisher.PublishAsync(InvoiceAutomationData.OverdueEvent(invoice, today), ct);
+            }
+        }
     }
 
     // ---- CRM follow-ups ----------------------------------------------------------------------------

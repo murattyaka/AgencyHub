@@ -1,7 +1,8 @@
-﻿using AgencyHub.Infrastructure.Persistence;
+using AgencyHub.Infrastructure.Persistence;
 using AgencyHub.Modules.Client.Contracts;
 using AgencyHub.Modules.Client.Domain;
 using AgencyHub.Modules.Client.Infrastructure;
+using AgencyHub.Modules.Customization.Contracts;
 using AgencyHub.Modules.Project.Contracts;
 using AgencyHub.SharedKernel.Errors;
 using AgencyHub.SharedKernel.Pagination;
@@ -10,7 +11,13 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AgencyHub.Modules.Client.Application;
 
-internal sealed record ClientListQuery(int? Page, int? PageSize, string? Search, ClientStatus? Status);
+/// <param name="Page">1-based page.</param>
+/// <param name="PageSize">Items per page.</param>
+/// <param name="Search">Name contains.</param>
+/// <param name="Status">Client status.</param>
+/// <param name="FieldKey">Custom field key to filter by (needs <paramref name="FieldValue"/>).</param>
+/// <param name="FieldValue">Wanted custom field value.</param>
+internal sealed record ClientListQuery(int? Page, int? PageSize, string? Search, ClientStatus? Status, string? FieldKey = null, string? FieldValue = null);
 
 internal sealed record CreateClientRequest(string Name, string? ContactName, string? ContactEmail, string? Notes);
 
@@ -57,6 +64,8 @@ internal sealed class ClientListQueryValidator : AbstractValidator<ClientListQue
     {
         RuleFor(x => x.Search).MaximumLength(100);
         RuleFor(x => x.Status).IsInEnum().When(x => x.Status.HasValue);
+        RuleFor(x => x.FieldKey).MaximumLength(60);
+        RuleFor(x => x.FieldValue).MaximumLength(200);
     }
 }
 
@@ -69,6 +78,8 @@ internal sealed class ClientService
     private readonly IValidator<UpdateClientRequest> _updateValidator;
     private readonly IValidator<ClientListQuery> _listValidator;
     private readonly IEnumerable<IClientReferenceCheck> _referenceChecks;
+    private readonly IEnumerable<ICustomFieldFinder> _fieldFinders;
+    private readonly IEnumerable<ICustomValueCleaner> _valueCleaners;
 
     public ClientService(
         ClientModuleDbContext db,
@@ -76,8 +87,12 @@ internal sealed class ClientService
         IValidator<CreateClientRequest> createValidator,
         IValidator<UpdateClientRequest> updateValidator,
         IValidator<ClientListQuery> listValidator,
-        IEnumerable<IClientReferenceCheck> referenceChecks)
+        IEnumerable<IClientReferenceCheck> referenceChecks,
+        IEnumerable<ICustomFieldFinder> fieldFinders,
+        IEnumerable<ICustomValueCleaner> valueCleaners)
     {
+        _valueCleaners = valueCleaners;
+        _fieldFinders = fieldFinders;
         _db = db;
         _projects = projects;
         _referenceChecks = referenceChecks;
@@ -100,6 +115,15 @@ internal sealed class ClientService
         if (query.Status is { } status)
         {
             clients = clients.Where(c => c.Status == status);
+        }
+
+        if (!string.IsNullOrWhiteSpace(query.FieldKey) && !string.IsNullOrWhiteSpace(query.FieldValue))
+        {
+            var finder = _fieldFinders.FirstOrDefault();
+            var ids = finder is null
+                ? new List<Guid>()
+                : (await finder.FindAsync(CustomEntityTypes.Client, query.FieldKey.Trim(), query.FieldValue, cancellationToken)).ToList();
+            clients = clients.Where(c => ids.Contains(c.Id));
         }
 
         return await clients
@@ -148,6 +172,10 @@ internal sealed class ClientService
 
         _db.Clients.Remove(client);
         await _db.SaveChangesAsync(cancellationToken);
+        foreach (var cleaner in _valueCleaners)
+        {
+            await cleaner.RemoveAsync(CustomEntityTypes.Client, id, cancellationToken);
+        }
     }
 
     /// <summary>Used by <see cref="IClientProvisioning"/> (CRM lead conversion); same validation as the API.</summary>

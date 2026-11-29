@@ -2,7 +2,8 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatButtonModule } from '@angular/material/button';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
+import { MAX_FLOW_FILE_BYTES, flowFileName, parseFlowFile, toFlowFile } from './flow-transfer';
 import { forkJoin } from 'rxjs';
 import { toApiError } from '../../core/api/api-error';
 import {
@@ -167,7 +168,11 @@ import { TimeAgoPipe } from '../../shared/time-ago';
           <h1>Akış Stüdyosu</h1>
           <div class="subtitle">Kod yazmadan iş akışı kurun: bir şey olduğunda (tetikleyici), şartlar uyuyorsa (koşullar), şunları yap (eylemler).</div>
         </div>
-        <a mat-flat-button routerLink="/automation/new">Yeni akış</a>
+        <div class="buttons">
+          <input #importFile type="file" accept=".json,application/json" hidden (change)="importFlow($event)" />
+          <button mat-stroked-button type="button" (click)="importFile.click()" [disabled]="busy()">İçe aktar</button>
+          <a mat-flat-button routerLink="/automation/new">Yeni akış</a>
+        </div>
       </header>
 
       @if (loaded() && flows().length === 0) {
@@ -220,6 +225,7 @@ import { TimeAgoPipe } from '../../shared/time-ago';
                 @if (f.publishedVersion > 0) {
                   <button mat-button type="button" (click)="toggle(f)" [disabled]="busy()">{{ f.isEnabled ? 'Kapat' : 'Aç' }}</button>
                 }
+                <button mat-button type="button" (click)="exportFlow(f)" [disabled]="busy()">Dışa aktar</button>
                 <a mat-stroked-button [routerLink]="['/automation', f.id]">Düzenle</a>
               </div>
             </div>
@@ -269,6 +275,7 @@ import { TimeAgoPipe } from '../../shared/time-ago';
 export class AutomationPage {
   private readonly api = inject(AutomationApi);
   private readonly notifier = inject(Notifier);
+  private readonly router = inject(Router);
 
   protected readonly flows = signal<WorkflowListItem[]>([]);
   protected readonly templates = signal<WorkflowTemplate[]>([]);
@@ -310,6 +317,58 @@ export class AutomationPage {
         this.notifier.success(flow.isEnabled ? 'Akış kapatıldı.' : 'Akış açıldı.');
         this.busy.set(false);
         this.reload();
+      },
+      error: (e: unknown) => {
+        this.notifier.error(toApiError(e));
+        this.busy.set(false);
+      },
+    });
+  }
+
+  /** Downloads the draft of a flow as a JSON file. */
+  protected exportFlow(flow: WorkflowListItem): void {
+    this.busy.set(true);
+    this.api.get(flow.id).subscribe({
+      next: (detail) => {
+        const blob = new Blob([JSON.stringify(toFlowFile(detail), null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = flowFileName(detail.name);
+        link.click();
+        URL.revokeObjectURL(url);
+        this.busy.set(false);
+      },
+      error: (e: unknown) => {
+        this.notifier.error(toApiError(e));
+        this.busy.set(false);
+      },
+    });
+  }
+
+  /** Creates an unpublished draft from an exported file; the server validates the definition. */
+  protected async importFlow(event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) {
+      return;
+    }
+    if (file.size > MAX_FLOW_FILE_BYTES) {
+      this.notifier.error('Dosya çok büyük.');
+      return;
+    }
+    const parsed = parseFlowFile(await file.text());
+    if (!parsed.ok) {
+      this.notifier.error(parsed.error);
+      return;
+    }
+    this.busy.set(true);
+    this.api.create(parsed.input).subscribe({
+      next: (created) => {
+        this.busy.set(false);
+        this.notifier.success('Akış taslak olarak içe aktarıldı.');
+        void this.router.navigate(['/automation', created.id]);
       },
       error: (e: unknown) => {
         this.notifier.error(toApiError(e));

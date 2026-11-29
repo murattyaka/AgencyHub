@@ -95,6 +95,8 @@ Hata durumunda ajans kaydı geri alınır (ADR-013).
 
 ### Clients
 Liste: `GET /api/v1/clients?page=1&pageSize=20&search=acme&status=Active`
+Liste sütunu için: `GET /api/v1/custom-fields/values/{entityType}?key=sektor&ids=<id>,<id>` → `{ "<id>": "değer" }` (en fazla 100 kimlik, 400 aksi halde).
+Özel alanla filtre (müşteri, proje ve görev listeleri): `&fieldKey=sektor&fieldValue=Turizm` (ikisi birlikte; metin alanlarında büyük/küçük harf duyarsız "içerir", diğer türlerde tam eşleşme; bilinmeyen alan anahtarı hiçbir kayıtla eşleşmez; en fazla 1000 eşleşme; yalnızca kendi ajansın kayıtları).
 ```json
 // POST / PUT gövdesi (PUT'ta "status" zorunlu: Active | Archived)
 { "name": "Acme", "contactName": "Ali", "contactEmail": "it@acme.com", "notes": "…", "status": "Active" }

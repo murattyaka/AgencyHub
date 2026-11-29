@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -12,6 +12,7 @@ import { RouterLink } from '@angular/router';
 import { filter, switchMap } from 'rxjs';
 import { Client, ClientStatus } from '../../core/api/api-models';
 import { toApiError } from '../../core/api/api-error';
+import { CustomFieldDefinition } from '../../core/api/customization-api';
 import { ClientsApi } from '../../core/api/resource-api';
 import { AuthService } from '../../core/auth/auth.service';
 import { confirm } from '../../shared/confirm-dialog';
@@ -19,8 +20,12 @@ import { clientStatusLabels, entries } from '../../shared/labels';
 import { Notifier } from '../../shared/notifier.service';
 import { PagedList } from '../../shared/paged-list';
 import { pickOneOf, pickText } from '../../shared/view-state';
+import { CustomFieldColumn, formatFieldValue } from '../customization/custom-field-column';
+import { CustomFieldFilter, isKnownField } from '../customization/custom-field-filter';
 import { SavedViews } from '../customization/saved-views';
 import { ClientDialog } from './client-dialog';
+
+const BASE_COLUMNS = ['name', 'contact', 'status', 'created', 'actions'];
 
 @Component({
   selector: 'app-clients-page',
@@ -35,6 +40,8 @@ import { ClientDialog } from './client-dialog';
     MatButtonModule,
     MatProgressBarModule,
     SavedViews,
+    CustomFieldFilter,
+    CustomFieldColumn,
   ],
   template: `
     <section class="page">
@@ -59,6 +66,8 @@ import { ClientDialog } from './client-dialog';
             }
           </mat-select>
         </mat-form-field>
+        <app-custom-field-filter entityType="Client" [(fieldKey)]="fieldKey" [(fieldValue)]="fieldValue" (changed)="refresh()" (loaded)="fieldDefs.set($event)" />
+        <app-custom-field-column entityType="Client" [defs]="fieldDefs()" [ids]="rowIds()" [(columnKey)]="columnKey" [(values)]="columnValues" />
         <app-saved-views page="clients" [state]="viewState()" (apply)="applyView($event)" />
       </div>
 
@@ -89,6 +98,10 @@ import { ClientDialog } from './client-dialog';
           <ng-container matColumnDef="created">
             <th mat-header-cell *matHeaderCellDef>Oluşturma</th>
             <td mat-cell *matCellDef="let row">{{ row.createdAtUtc | date: 'mediumDate' }}</td>
+          </ng-container>
+          <ng-container matColumnDef="custom">
+            <th mat-header-cell *matHeaderCellDef>{{ columnDef()?.label }}</th>
+            <td mat-cell *matCellDef="let row">{{ format(columnValues()[row.id]) }}</td>
           </ng-container>
           <ng-container matColumnDef="actions">
             <th mat-header-cell *matHeaderCellDef><span class="cdk-visually-hidden">İşlemler</span></th>
@@ -130,18 +143,53 @@ export class ClientsPage {
   protected readonly auth = inject(AuthService);
 
   protected readonly statuses = entries(clientStatusLabels);
-  protected readonly columns = ['name', 'contact', 'status', 'created', 'actions'];
+
+  /** Custom field filter (özel alanla filtreleme); declared before `list`, whose loader reads them. */
+  protected readonly fieldDefs = signal<CustomFieldDefinition[]>([]);
+  protected readonly fieldKey = signal<string | null>(null);
+  protected readonly fieldValue = signal('');
+
+  protected readonly columnKey = signal<string | null>(null);
+  protected readonly columnValues = signal<Record<string, string>>({});
+  protected readonly rowIds = computed(() => (this.list.result()?.items ?? []).map((r) => r.id));
+  protected readonly columnDef = computed(() => this.fieldDefs().find((d) => d.key === this.columnKey()) ?? null);
+  protected readonly columns = computed(() => (this.columnKey() ? [...BASE_COLUMNS.slice(0, -1), 'custom', 'actions'] : BASE_COLUMNS));
+
+  protected format(value: string | undefined): string {
+    return formatFieldValue(this.columnDef(), value);
+  }
   protected readonly list = new PagedList<Client, ClientStatus | null>(null, (state) =>
-    this.api.list({ search: state.search, status: state.filter, page: state.pageIndex + 1, pageSize: state.pageSize }),
+    this.api.list({
+      search: state.search,
+      status: state.filter,
+      fieldKey: this.fieldKey(),
+      fieldValue: this.fieldKey() ? this.fieldValue() : null,
+      page: state.pageIndex + 1,
+      pageSize: state.pageSize,
+    }),
   );
 
   /** The filters a saved view stores. */
-  protected readonly viewState = computed(() => ({ search: this.list.search(), status: this.list.filter() }));
+  protected readonly viewState = computed(() => ({
+    search: this.list.search(),
+    status: this.list.filter(),
+    fieldKey: this.fieldKey(),
+    fieldValue: this.fieldValue(),
+  }));
+
+  protected refresh(): void {
+    this.list.pageIndex.set(0);
+    this.list.reload();
+  }
 
   /** A saved view replaces the filters; unknown values fall back to the defaults (null = the built-in view). */
-  protected applyView(state: { search?: unknown; status?: unknown } | null): void {
+  protected applyView(state: { search?: unknown; status?: unknown; fieldKey?: unknown; fieldValue?: unknown } | null): void {
+    const key = isKnownField(this.fieldDefs(), state?.fieldKey) ? state.fieldKey : null;
+    this.fieldKey.set(key);
+    this.fieldValue.set(key ? pickText(state?.fieldValue, 200) : '');
     this.list.setSearch(pickText(state?.search, 100));
     this.list.setFilter(state?.status === null || state?.status === undefined ? null : pickOneOf(state.status, this.statuses.map((s) => s.value as ClientStatus), 'Active' as ClientStatus));
+    this.refresh();
   }
 
   protected statusLabel(status: ClientStatus): string {

@@ -39,6 +39,8 @@ public static class CustomizationModule
     {
         services.AddModuleDbContext<CustomizationModuleDbContext>(CustomizationModuleDbContext.Schema);
         services.AddScoped<ICustomFieldReader, CustomFieldReader>();
+        services.AddScoped<ICustomFieldFinder, CustomFieldFinder>();
+        services.AddScoped<ICustomValueCleaner, CustomValueCleaner>();
         services.AddScoped<IFormDirectory, FormDirectory>();
         return services;
     }
@@ -56,6 +58,9 @@ public static class CustomizationModule
         // Values: viewers read, editors (Owner/Admin/Member) write.
         fields.MapGet("/values/{entityType}/{entityId:guid}", (string entityType, Guid entityId, CustomFieldService s, CancellationToken ct) => s.GetValuesAsync(entityType, entityId, ct))
             .WithName("GetCustomFieldValues");
+        // One field of many records at once (list columns): ids = comma separated, at most 100.
+        fields.MapGet("/values/{entityType}", (string entityType, string key, string ids, CustomFieldService s, CancellationToken ct) => s.ColumnAsync(entityType, key, ids, ct))
+            .WithName("GetCustomFieldColumn");
         fields.MapPut("/values/{entityType}/{entityId:guid}", (string entityType, Guid entityId, ValuesRequest r, CustomFieldService s, CancellationToken ct) => s.SetValuesAsync(entityType, entityId, r, ct))
             .RequireAuthorization(AuthorizationPolicies.AgencyEditor).WithName("SetCustomFieldValues");
 

@@ -10,6 +10,12 @@ public static class AutomationEventTypes
     public const string TaskCompleted = "task.completed";
     public const string InvoiceIssued = "invoice.issued";
 
+    /// <summary>A sales invoice became overdue (first day after its due date, still open; data as invoice.issued + daysOverdue).</summary>
+    public const string InvoiceOverdue = "invoice.overdue";
+
+    /// <summary>A site's valid SSL certificate has 30 days or less left (data: websiteId, websiteName, url, daysLeft, expiresOn).</summary>
+    public const string SslExpiring = "ssl.expiring";
+
     /// <summary>A public form was submitted (data: formId, formName, submissionId, leadId + the form's own field keys).</summary>
     public const string FormSubmitted = "form.submitted";
 }

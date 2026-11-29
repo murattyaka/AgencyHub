@@ -76,13 +76,13 @@ Kalanlar (öncelik sırasıyla):
 |---|---|---|
 | **1. Motor + form tabanlı düzenleyici** | Tetikleyiciler (site erişilemiyor/düzeldi, yeni aday, teklif kabulü, görev tamamlandı, zamanlama, elle), koşullar, 4 eylem (Teams/Telegram, ekibe e-posta, görev, CRM takibi), `{{alan}}` yer tutucuları, taslak → sürüm, test, çalışma geçmişi, 4 hazır şablon | ✅ 2026-11-22 |
 | **2. Gelişmiş akış (ADR-045)** | Onay adımı + "Onaylarım", bekleme (güncel veriyle devam), Evet/Hayır dalı, anahtarlı gelen webhook, imzalı ve SSRF korumalı giden webhook, "Fatura kesildi" olayı, 2 yeni şablon | ✅ 2026-11-22 |
-| 2b. Kalanlar | Eylem sonucunu sonraki adımda kullanma, daha fazla olay (fatura gecikti, SSL bitiyor, alan adı bitiyor), diğer olaylar için güncel veri okuyucuları | ⏳ (giden webhook yeniden denemesi ✅ 2026-11-28) |
+| 2b. Kalanlar | Eylem sonucunu sonraki adımda kullanma, daha fazla olay (alan adı bitiyor: sistemde alan adı bitiş tarihi verisi yok; fatura gecikti, SSL bitiyor ✅ 2026-11-29), diğer olaylar için güncel veri okuyucuları | ⏳ (giden webhook yeniden denemesi ✅ 2026-11-28) |
 | **3. Kodsuz özelleştirme (ADR-046)** | Müşteri/proje/görev özel alanları, herkese açık form oluşturucu (CRM adayı, spam korumaları), kayıtlı görünümler (Görevler), "Form gönderildi" tetikleyicisi, özel alanların akışlarda kullanımı | ✅ 2026-11-22 |
-| 3b. Kalanlar | Özel alanla liste filtreleme/sütun, kayıtlı görünümlerin Müşteriler ve Adaylar sayfalarına eklenmesi, formda dosya yükleme, CAPTCHA, formların iframe ile gömülmesi (güvenlik kararı gerekir), kayıt silinince özel alan değerlerinin temizlenmesi | ⏳ |
+| 3b. Kalanlar | formda dosya yükleme, CAPTCHA, formların iframe ile gömülmesi (güvenlik kararı gerekir) | ⏳ (özel alanla filtre/sütun, görev panosunda özel alan gösterimi, kayıtlı görünümler, silinen kaydın değerlerinin temizlenmesi ✅ 2026-11-29) |
 | **4. Görsel tuval (ADR-047)** | Sürükle-bırak akış tuvali (Liste/Tuval geçişi, palet, yan panel, kural kontrolü), kategorili ve önizlemeli şablon galerisi | ✅ 2026-11-23 |
 | **Ayarlar (ADR-048)** | Parametrik ajans ayarları (hatırlatma/otomasyon saati ve süreleri, akış/form sınırları, ana renk, varsayılan tema), platform ayarları (varsayılan ve sınırlar, saklama süreleri), platform yöneticisi yapılandırması | ✅ 2026-11-24 |
 | Ayarlar – kalanlar | Saat dilimi ✅ (ADR-049; kalan: izleme bildirimleri, sunucudaki varsayılan iş günü, `| date` boruları), tarih/sayı biçimi, logo (dosya depolama kararı), hatırlatma kademeleri, tarih/sayı biçimi, ayar değişiklik denetim günlüğü, daha fazla değerin kataloga bağlanması (SEO/izleme eşikleri, haftalık rapor günü) | ⏳ |
-| 4b. Kalanlar | Serbest konumlu düğümler, yakınlaştırma/mini harita, dal düğümünü sürükleme, akışları dışa/içe aktarma, sürüm farkı görüntüleme | ⏳ |
+| 4b. Kalanlar | Serbest konumlu düğümler, yakınlaştırma/mini harita, dal düğümünü sürükleme | ⏳ (akışları dışa/içe aktarma, sürüm farkı görüntüleme ✅ 2026-11-29) |
 
 1. aşama kalanları: outbox ile atomik olay yazımı, çok Worker kilidi, sürüm farkı görüntüleme, akışları dışa/içe aktarma, Teams/Telegram eyleminin canlı doğrulanması.
 

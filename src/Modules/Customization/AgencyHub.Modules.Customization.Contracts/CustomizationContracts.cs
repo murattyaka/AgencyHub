@@ -42,6 +42,24 @@ public interface ICustomFieldReader
     Task<IReadOnlyDictionary<string, string?>> ValuesAsync(string entityType, Guid entityId, CancellationToken cancellationToken);
 }
 
+/// <summary>List filtering by a custom field (other modules call this, e.g. the client list). Runs in the current tenant scope.</summary>
+public interface ICustomFieldFinder
+{
+    /// <summary>Hard cap on returned ids; lists filtered beyond it show the first matches only.</summary>
+    const int MaxMatches = 1000;
+
+    /// <returns>Ids of records of <paramref name="entityType"/> whose field <paramref name="key"/> matches <paramref name="value"/>
+    /// (text: case-insensitive, culture-independent contains; other types: exact). Unknown field keys match nothing.</returns>
+    Task<IReadOnlyList<Guid>> FindAsync(string entityType, string key, string value, CancellationToken cancellationToken);
+}
+
+/// <summary>Called by the owning module when a client, project or task is deleted, so its custom values do not linger.</summary>
+public interface ICustomValueCleaner
+{
+    /// <summary>Removes the record's custom values (current tenant). Safe to call when there are none.</summary>
+    Task RemoveAsync(string entityType, Guid entityId, CancellationToken cancellationToken);
+}
+
 /// <param name="Id">Form id.</param>
 /// <param name="Name">Form name.</param>
 /// <param name="Fields">The form's fields.</param>

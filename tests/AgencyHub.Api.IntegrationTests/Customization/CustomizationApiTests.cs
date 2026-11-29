@@ -7,14 +7,17 @@ using AgencyHub.Infrastructure.Email;
 using AgencyHub.Modules.Automation;
 using AgencyHub.Modules.Automation.Application;
 using AgencyHub.Modules.Automation.Contracts;
+using AgencyHub.Modules.Client.Application;
 using AgencyHub.Modules.Automation.Domain;
 using AgencyHub.Modules.Crm.Application;
 using AgencyHub.Modules.Customization.Application;
+using AgencyHub.Modules.Project.Application;
 using AgencyHub.Modules.Customization.Contracts;
 using AgencyHub.Modules.Identity.Contracts;
 using AgencyHub.Modules.Work.Application;
 using AgencyHub.SharedKernel.Pagination;
 using AgencyHub.SharedKernel.Tenancy;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
@@ -103,6 +106,108 @@ public sealed class CustomizationApiTests : IDisposable
         Assert.Empty(otherList);
     }
 
+    [Fact]
+    public async Task The_client_list_can_be_filtered_by_a_custom_field_inside_the_agency()
+    {
+        using var owner = await _factory.CreateAgencyUserClientAsync();
+        using var other = await _factory.CreateAgencyUserClientAsync();
+        await CreateFieldAsync(owner.Http, CustomEntityTypes.Client, "Sektör", CustomFieldTypes.Choice, ["E-ticaret", "Turizm"]);
+        await CreateFieldAsync(owner.Http, CustomEntityTypes.Client, "Not", CustomFieldTypes.Text);
+        await CreateFieldAsync(other.Http, CustomEntityTypes.Client, "Sektör", CustomFieldTypes.Choice, ["Turizm"]);
+
+        var tourism = await owner.Http.CreateAndReadIdAsync("/api/v1/clients", new { name = "Deniz Otel" });
+        var shop = await owner.Http.CreateAndReadIdAsync("/api/v1/clients", new { name = "Mağaza" });
+        _ = await owner.Http.CreateAndReadIdAsync("/api/v1/clients", new { name = "Boş Kayıt" });
+        var foreign = await other.Http.CreateAndReadIdAsync("/api/v1/clients", new { name = "Yabancı Otel" });
+        (await owner.Http.PutJsonAsync($"/api/v1/custom-fields/values/Client/{tourism}", new ValuesRequest(new Dictionary<string, string?> { ["sektor"] = "Turizm", ["not"] = "Yaz sezonu VIP" }))).EnsureSuccessStatusCode();
+        (await owner.Http.PutJsonAsync($"/api/v1/custom-fields/values/Client/{shop}", new ValuesRequest(new Dictionary<string, string?> { ["sektor"] = "E-ticaret" }))).EnsureSuccessStatusCode();
+        (await other.Http.PutJsonAsync($"/api/v1/custom-fields/values/Client/{foreign}", new ValuesRequest(new Dictionary<string, string?> { ["sektor"] = "Turizm" }))).EnsureSuccessStatusCode();
+
+        var choice = await (await owner.Http.GetPathAsync("/api/v1/clients?fieldKey=sektor&fieldValue=turizm")).ReadAsync<PagedResult<ClientResponse>>();
+        var text = await (await owner.Http.GetPathAsync("/api/v1/clients?fieldKey=not&fieldValue=vip")).ReadAsync<PagedResult<ClientResponse>>();
+        var unknown = await (await owner.Http.GetPathAsync("/api/v1/clients?fieldKey=yok&fieldValue=x")).ReadAsync<PagedResult<ClientResponse>>();
+        var unfiltered = await (await owner.Http.GetPathAsync("/api/v1/clients")).ReadAsync<PagedResult<ClientResponse>>();
+
+        Assert.Equal([tourism], choice.Items.Select(i => i.Id));
+        Assert.Equal([tourism], text.Items.Select(i => i.Id));
+        Assert.Empty(unknown.Items);
+        Assert.Equal(3, unfiltered.Items.Count);
+    }
+
+    [Fact]
+    public async Task The_project_list_can_be_filtered_by_a_custom_field()
+    {
+        using var owner = await _factory.CreateAgencyUserClientAsync();
+        await CreateFieldAsync(owner.Http, CustomEntityTypes.Project, "Öncelik", CustomFieldTypes.Choice, ["Yüksek", "Düşük"]);
+        var clientId = await owner.Http.CreateAndReadIdAsync("/api/v1/clients", new { name = "Proje Müşterisi" });
+        var high = await owner.Http.CreateAndReadIdAsync("/api/v1/projects", new { clientId, name = "Acil proje" });
+        _ = await owner.Http.CreateAndReadIdAsync("/api/v1/projects", new { clientId, name = "Sakin proje" });
+        (await owner.Http.PutJsonAsync($"/api/v1/custom-fields/values/Project/{high}", new ValuesRequest(new Dictionary<string, string?> { ["oncelik"] = "Yüksek" }))).EnsureSuccessStatusCode();
+
+        var filtered = await (await owner.Http.GetPathAsync("/api/v1/projects?fieldKey=oncelik&fieldValue=" + Uri.EscapeDataString("Yüksek"))).ReadAsync<PagedResult<ProjectResponse>>();
+        var all = await (await owner.Http.GetPathAsync("/api/v1/projects")).ReadAsync<PagedResult<ProjectResponse>>();
+
+        Assert.Equal([high], filtered.Items.Select(i => i.Id));
+        Assert.Equal(2, all.Items.Count);
+    }
+
+    [Fact]
+    public async Task Deleting_a_record_removes_its_custom_values()
+    {
+        using var owner = await _factory.CreateAgencyUserClientAsync();
+        await CreateFieldAsync(owner.Http, CustomEntityTypes.Client, "Sektör", CustomFieldTypes.Text);
+        await CreateFieldAsync(owner.Http, CustomEntityTypes.Task, "Kanal", CustomFieldTypes.Text);
+        var client = await owner.Http.CreateAndReadIdAsync("/api/v1/clients", new { name = "Silinecek" });
+        var task = await owner.Http.CreateAndReadIdAsync("/api/v1/tasks", NewTask("Silinecek görev", "Todo"));
+        (await owner.Http.PutJsonAsync($"/api/v1/custom-fields/values/Client/{client}", new ValuesRequest(new Dictionary<string, string?> { ["sektor"] = "x" }))).EnsureSuccessStatusCode();
+        (await owner.Http.PutJsonAsync($"/api/v1/custom-fields/values/Task/{task}", new ValuesRequest(new Dictionary<string, string?> { ["kanal"] = "y" }))).EnsureSuccessStatusCode();
+
+        (await owner.Http.DeletePathAsync($"/api/v1/clients/{client}")).EnsureSuccessStatusCode();
+        (await owner.Http.DeletePathAsync($"/api/v1/tasks/{task}")).EnsureSuccessStatusCode();
+
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AgencyHub.Modules.Customization.Infrastructure.CustomizationModuleDbContext>();
+        var left = db.Values.IgnoreQueryFilters().Count(v => v.EntityId == client || v.EntityId == task);
+        Assert.Equal(0, left);
+    }
+
+    [Fact]
+    public async Task A_custom_field_column_is_read_for_many_records_inside_the_agency()
+    {
+        using var owner = await _factory.CreateAgencyUserClientAsync();
+        using var other = await _factory.CreateAgencyUserClientAsync();
+        await CreateFieldAsync(owner.Http, CustomEntityTypes.Client, "Sektör", CustomFieldTypes.Choice, ["Turizm", "Gıda"]);
+        await CreateFieldAsync(other.Http, CustomEntityTypes.Client, "Sektör", CustomFieldTypes.Choice, ["Turizm"]);
+        var a = await owner.Http.CreateAndReadIdAsync("/api/v1/clients", new { name = "A" });
+        var b = await owner.Http.CreateAndReadIdAsync("/api/v1/clients", new { name = "B" });
+        var foreign = await other.Http.CreateAndReadIdAsync("/api/v1/clients", new { name = "Yabancı" });
+        (await owner.Http.PutJsonAsync($"/api/v1/custom-fields/values/Client/{a}", new ValuesRequest(new Dictionary<string, string?> { ["sektor"] = "Turizm" }))).EnsureSuccessStatusCode();
+        (await other.Http.PutJsonAsync($"/api/v1/custom-fields/values/Client/{foreign}", new ValuesRequest(new Dictionary<string, string?> { ["sektor"] = "Turizm" }))).EnsureSuccessStatusCode();
+
+        var column = await (await owner.Http.GetPathAsync($"/api/v1/custom-fields/values/Client?key=sektor&ids={a},{b},{foreign}")).ReadAsync<Dictionary<Guid, string>>();
+        using var noIds = await owner.Http.GetPathAsync("/api/v1/custom-fields/values/Client?key=sektor&ids=");
+        using var tooMany = await owner.Http.GetPathAsync("/api/v1/custom-fields/values/Client?key=sektor&ids=" + string.Join(',', Enumerable.Range(0, 101).Select(_ => Guid.NewGuid())));
+
+        Assert.Equal(new Dictionary<Guid, string> { [a] = "Turizm" }, column);
+        Assert.Equal(HttpStatusCode.BadRequest, noIds.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, tooMany.StatusCode);
+    }
+
+    [Fact]
+    public async Task The_task_list_can_be_filtered_by_a_custom_field()
+    {
+        using var owner = await _factory.CreateAgencyUserClientAsync();
+        await CreateFieldAsync(owner.Http, CustomEntityTypes.Task, "Kanal", CustomFieldTypes.Choice, ["Telefon", "E-posta"]);
+        var phone = await owner.Http.CreateAndReadIdAsync("/api/v1/tasks", NewTask("Telefonla ara", "Todo"));
+        _ = await owner.Http.CreateAndReadIdAsync("/api/v1/tasks", NewTask("E-posta at", "Todo"));
+        (await owner.Http.PutJsonAsync($"/api/v1/custom-fields/values/Task/{phone}", new ValuesRequest(new Dictionary<string, string?> { ["kanal"] = "Telefon" }))).EnsureSuccessStatusCode();
+
+        var filtered = await (await owner.Http.GetPathAsync("/api/v1/tasks?fieldKey=kanal&fieldValue=telefon")).ReadAsync<PagedResult<WorkItemResponse>>();
+        var all = await (await owner.Http.GetPathAsync("/api/v1/tasks")).ReadAsync<PagedResult<WorkItemResponse>>();
+
+        Assert.Equal([phone], filtered.Items.Select(i => i.Id));
+        Assert.Equal(2, all.Items.Count);
+    }
     [Fact]
     public async Task A_public_form_creates_a_lead_and_resists_abuse()
     {

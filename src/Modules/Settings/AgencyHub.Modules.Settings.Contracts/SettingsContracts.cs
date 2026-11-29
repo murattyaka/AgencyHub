@@ -11,6 +11,10 @@ public static class SettingKeys
     public const string FinanceOverdueTaskDays = "finance.overdueTaskDays";
     public const string FinanceQuoteWarningDays = "finance.quoteWarningDays";
     public const string FinanceRenewalWarningDays = "finance.renewalWarningDays";
+    public const string FinanceOverdueEventWindowDays = "finance.overdueEventWindowDays";
+
+    // Site izleme
+    public const string MonitoringSslWarningDays = "monitoring.sslWarningDays";
 
     // Akış Stüdyosu ve formlar
     public const string AutomationMaxRunsPerHour = "automation.maxRunsPerHour";

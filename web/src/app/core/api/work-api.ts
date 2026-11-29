@@ -82,6 +82,8 @@ export interface TaskQuery {
   overdue?: boolean | null;
   includeClosed?: boolean | null;
   search?: string | null;
+  fieldKey?: string | null;
+  fieldValue?: string | null;
 }
 
 export interface ProjectWorkSummary {

@@ -1,6 +1,7 @@
 using System.Linq.Expressions;
 using AgencyHub.Infrastructure.Persistence;
 using AgencyHub.Modules.Client.Contracts;
+using AgencyHub.Modules.Customization.Contracts;
 using AgencyHub.Modules.Project.Domain;
 using AgencyHub.Modules.Project.Infrastructure;
 using AgencyHub.Modules.Website.Contracts;
@@ -11,7 +12,14 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AgencyHub.Modules.Project.Application;
 
-internal sealed record ProjectListQuery(int? Page, int? PageSize, string? Search, Guid? ClientId, ProjectStatus? Status);
+/// <param name="Page">1-based page.</param>
+/// <param name="PageSize">Items per page.</param>
+/// <param name="Search">Name contains.</param>
+/// <param name="ClientId">Owner client.</param>
+/// <param name="Status">Project status.</param>
+/// <param name="FieldKey">Custom field key to filter by (needs <paramref name="FieldValue"/>).</param>
+/// <param name="FieldValue">Wanted custom field value.</param>
+internal sealed record ProjectListQuery(int? Page, int? PageSize, string? Search, Guid? ClientId, ProjectStatus? Status, string? FieldKey = null, string? FieldValue = null);
 
 internal sealed record CreateProjectRequest(Guid ClientId, string Name, string? Description);
 
@@ -52,6 +60,8 @@ internal sealed class ProjectListQueryValidator : AbstractValidator<ProjectListQ
     {
         RuleFor(x => x.Search).MaximumLength(100);
         RuleFor(x => x.Status).IsInEnum().When(x => x.Status.HasValue);
+        RuleFor(x => x.FieldKey).MaximumLength(60);
+        RuleFor(x => x.FieldValue).MaximumLength(200);
     }
 }
 
@@ -68,6 +78,8 @@ internal sealed class ProjectService
     private readonly IValidator<CreateProjectRequest> _createValidator;
     private readonly IValidator<UpdateProjectRequest> _updateValidator;
     private readonly IValidator<ProjectListQuery> _listValidator;
+    private readonly IEnumerable<ICustomFieldFinder> _fieldFinders;
+    private readonly IEnumerable<ICustomValueCleaner> _valueCleaners;
 
     public ProjectService(
         ProjectModuleDbContext db,
@@ -75,8 +87,12 @@ internal sealed class ProjectService
         IWebsiteDirectory websites,
         IValidator<CreateProjectRequest> createValidator,
         IValidator<UpdateProjectRequest> updateValidator,
-        IValidator<ProjectListQuery> listValidator)
+        IValidator<ProjectListQuery> listValidator,
+        IEnumerable<ICustomFieldFinder> fieldFinders,
+        IEnumerable<ICustomValueCleaner> valueCleaners)
     {
+        _valueCleaners = valueCleaners;
+        _fieldFinders = fieldFinders;
         _db = db;
         _clients = clients;
         _websites = websites;
@@ -104,6 +120,15 @@ internal sealed class ProjectService
         if (query.Status is { } status)
         {
             projects = projects.Where(p => p.Status == status);
+        }
+
+        if (!string.IsNullOrWhiteSpace(query.FieldKey) && !string.IsNullOrWhiteSpace(query.FieldValue))
+        {
+            var finder = _fieldFinders.FirstOrDefault();
+            var ids = finder is null
+                ? new List<Guid>()
+                : (await finder.FindAsync(CustomEntityTypes.Project, query.FieldKey.Trim(), query.FieldValue, cancellationToken)).ToList();
+            projects = projects.Where(p => ids.Contains(p.Id));
         }
 
         return await projects
@@ -151,6 +176,10 @@ internal sealed class ProjectService
 
         _db.Projects.Remove(project);
         await _db.SaveChangesAsync(cancellationToken);
+        foreach (var cleaner in _valueCleaners)
+        {
+            await cleaner.RemoveAsync(CustomEntityTypes.Project, id, cancellationToken);
+        }
     }
 
     private async Task<Domain.Project> FindAsync(Guid id, CancellationToken cancellationToken) =>

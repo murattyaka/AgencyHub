@@ -109,7 +109,7 @@ Worker: MonitoringScheduler (her 15 sn)
   └─ saatte bir: 30 günden eski CheckResults silinir
 API: MonitoringQueries + ActionService yalnızca okur (tenant filtreli); check-now yalnızca NextCheckAt'i öne alır.
 ```
-Modül bağımlılıkları (ek): Monitoring → Website.Contracts, Actions.Contracts, Identity.Contracts, Infrastructure (Outbound, Email).
+Modül bağımlılıkları (ek): Monitoring → Website.Contracts, Actions.Contracts, Identity.Contracts, Settings.Contracts (SSL uyarı eşiği), Infrastructure (Outbound, Email).
 
 ### SEO / İçerik / Performans akışı (V2, ADR-026/027)
 ```
@@ -235,7 +235,7 @@ istek ─► JwtBearer ─► TenantResolutionMiddleware (agency_id) ─► Auth
   Dış sistem: POST /api/v1/hooks/automation/{id} + X-Yaka-Token → WebhookIngress (anahtar doğrulanınca SetTenant)
     → Events (webhook, TargetWorkflowId) → normal olay yolu
   `
-  Finans `InvoiceIssuer` satış faturası kesilince `invoice.issued` yayınlar.
+  Finans `InvoiceIssuer` satış faturası kesilince `invoice.issued`, günlük `FinanceAutomation` vadesi yeni geçen faturalar için (son 7 gün, fatura başına bir kez) `invoice.overdue` yayınlar; İzleme `SiteCheckRunner` sertifika okununca (≤ 30 gün kaldıysa, sertifika başına bir kez) `ssl.expiring` yayınlar.
 - **3. aşama – Customization modülü (ADR-046):** şema `custom` (FieldDefinitions, FieldValues, Forms, FormSubmissions, SavedViews). Bağımlılıklar yalnızca sözleşmeler: Client/Project/Work (kayıt var mı), Crm (`ICrmLeadWriter`), Automation (`form.submitted`). Dışa açtığı sözleşmeler `ICustomFieldReader`, `IFormDirectory`; Automation bunları `TenantCatalogLoader` ile okur → `TenantCatalog` (olay başına özel alanlar + formlar) → `AutomationCatalog.FieldsFor(trigger, tenant)`, `DefinitionValidator.Validate(def, tenant)`, motor. `AutomationEventPublisher` olay anında müşteri/görev özel alan değerlerini olaya ekler. API: `AddCustomizationModule` + `MapCustomizationEndpoints`; Worker: `AddCustomizationReaders` (yalnızca okuyucular). Herkese açık form akışı:
   `
   /f/{token} (Angular, kabuk ve oturum dışı) → GET/POST /api/v1/public/forms/{token} (anonim, rate limit)

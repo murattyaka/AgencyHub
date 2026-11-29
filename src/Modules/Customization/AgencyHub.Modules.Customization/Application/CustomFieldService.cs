@@ -119,6 +119,42 @@ internal sealed class CustomFieldService
         return ToValues(type, entityId, fields, set);
     }
 
+    public const int MaxColumnIds = 100;
+
+    /// <summary>One field of up to <see cref="MaxColumnIds"/> records (list columns). Unknown or foreign ids simply have no entry.</summary>
+    public async Task<IReadOnlyDictionary<Guid, string?>> ColumnAsync(string entityType, string key, string ids, CancellationToken ct)
+    {
+        var type = EntityTypeOrThrow(entityType);
+        var wanted = new List<Guid>();
+        foreach (var part in (ids ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            if (Guid.TryParse(part, out var id) && !wanted.Contains(id))
+            {
+                wanted.Add(id);
+            }
+        }
+
+        if (wanted.Count == 0 || wanted.Count > MaxColumnIds)
+        {
+            throw Invalid("ids", $"1-{MaxColumnIds} kayıt kimliği verin.");
+        }
+
+        var rows = await _db.Values.AsNoTracking()
+            .Where(v => v.EntityType == type && wanted.Contains(v.EntityId))
+            .Select(v => new { v.EntityId, v.ValuesJson })
+            .ToListAsync(ct);
+        var result = new Dictionary<Guid, string?>();
+        foreach (var row in rows)
+        {
+            if (CustomizationJson.ReadValues(row.ValuesJson).TryGetValue(key, out var value) && value is not null)
+            {
+                result[row.EntityId] = value;
+            }
+        }
+
+        return result;
+    }
+
     public async Task<ValuesResponse> SetValuesAsync(string entityType, Guid entityId, ValuesRequest request, CancellationToken ct)
     {
         var type = EntityTypeOrThrow(entityType);
@@ -240,5 +276,66 @@ internal sealed class CustomFieldReader : ICustomFieldReader
     {
         var json = await _db.Values.AsNoTracking().Where(v => v.EntityType == entityType && v.EntityId == entityId).Select(v => v.ValuesJson).SingleOrDefaultAsync(cancellationToken);
         return json is null ? new Dictionary<string, string?>() : CustomizationJson.ReadValues(json);
+    }
+}
+
+/// <summary>Deletes the custom values of a record that no longer exists.</summary>
+internal sealed class CustomValueCleaner : ICustomValueCleaner
+{
+    private readonly CustomizationModuleDbContext _db;
+
+    public CustomValueCleaner(CustomizationModuleDbContext db) => _db = db;
+
+    public async Task RemoveAsync(string entityType, Guid entityId, CancellationToken cancellationToken) =>
+        await _db.Values.Where(v => v.EntityType == entityType && v.EntityId == entityId).ExecuteDeleteAsync(cancellationToken);
+}
+
+/// <summary>Filters records by one custom field; values are JSON per record, so matching happens in memory (agency-sized data).</summary>
+internal sealed class CustomFieldFinder : ICustomFieldFinder
+{
+    private const int MaxScanned = 20000;
+
+    private readonly CustomizationModuleDbContext _db;
+
+    public CustomFieldFinder(CustomizationModuleDbContext db) => _db = db;
+
+    public async Task<IReadOnlyList<Guid>> FindAsync(string entityType, string key, string value, CancellationToken cancellationToken)
+    {
+        var field = await _db.Fields.AsNoTracking().Where(f => f.EntityType == entityType && f.Key == key).Select(f => f.Type).SingleOrDefaultAsync(cancellationToken);
+        if (field is null || string.IsNullOrWhiteSpace(value))
+        {
+            return [];
+        }
+
+        var wanted = value.Trim();
+        var rows = await _db.Values.AsNoTracking()
+            .Where(v => v.EntityType == entityType && v.ValuesJson.Contains(key))
+            .Take(MaxScanned)
+            .Select(v => new { v.EntityId, v.ValuesJson })
+            .ToListAsync(cancellationToken);
+
+        var contains = field is CustomFieldTypes.Text or CustomFieldTypes.LongText;
+        var ids = new List<Guid>();
+        foreach (var row in rows)
+        {
+            if (!CustomizationJson.ReadValues(row.ValuesJson).TryGetValue(key, out var stored) || stored is null)
+            {
+                continue;
+            }
+
+            var hit = contains
+                ? stored.Contains(wanted, StringComparison.OrdinalIgnoreCase)
+                : string.Equals(stored, wanted, StringComparison.OrdinalIgnoreCase);
+            if (hit)
+            {
+                ids.Add(row.EntityId);
+                if (ids.Count >= ICustomFieldFinder.MaxMatches)
+                {
+                    break;
+                }
+            }
+        }
+
+        return ids;
     }
 }

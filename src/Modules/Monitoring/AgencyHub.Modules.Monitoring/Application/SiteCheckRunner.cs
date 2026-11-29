@@ -4,6 +4,7 @@ using AgencyHub.Modules.Actions.Contracts;
 using AgencyHub.Modules.Automation.Contracts;
 using AgencyHub.Modules.Monitoring.Domain;
 using AgencyHub.Modules.Monitoring.Infrastructure;
+using AgencyHub.Modules.Settings.Contracts;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -56,6 +57,7 @@ internal sealed partial class SiteCheckRunner
     private readonly IOptions<MonitoringOptions> _options;
     private readonly ILogger<SiteCheckRunner> _logger;
     private readonly IEnumerable<IAutomationEventPublisher> _automation;
+    private readonly IEnumerable<ISettingsReader> _settings;
 
     public SiteCheckRunner(
         MonitoringModuleDbContext db,
@@ -67,8 +69,10 @@ internal sealed partial class SiteCheckRunner
         TimeProvider timeProvider,
         IOptions<MonitoringOptions> options,
         ILogger<SiteCheckRunner> logger,
-        IEnumerable<IAutomationEventPublisher> automation)
+        IEnumerable<IAutomationEventPublisher> automation,
+        IEnumerable<ISettingsReader> settings)
     {
+        _settings = settings;
         _db = db;
         _http = http;
         _tlsProbe = tlsProbe;
@@ -213,6 +217,12 @@ internal sealed partial class SiteCheckRunner
         }
     }
 
+    /// <summary>The agency's own threshold (ADR-048); the built-in default when settings are unavailable.</summary>
+    private async Task<int> SslWarningDaysAsync(CancellationToken cancellationToken) =>
+        _settings.FirstOrDefault() is { } reader
+            ? (await reader.GetAsync(cancellationToken)).GetInt(SettingKeys.MonitoringSslWarningDays, SslExpiryEvent.WarningDays)
+            : SslExpiryEvent.WarningDays;
+
     private async Task ReportFindingsAsync(
         MonitoredSite site,
         OutboundResponse response,
@@ -226,6 +236,14 @@ internal sealed partial class SiteCheckRunner
         if (sslProbed || !site.IsHttps)
         {
             await _findings.SyncAsync(site.WebsiteId, FindingSources.Ssl, FindingRules.Ssl(site, now), cancellationToken);
+        }
+
+        if (sslProbed && SslExpiryEvent.Build(site, now, await SslWarningDaysAsync(cancellationToken)) is { } expiring)
+        {
+            foreach (var publisher in _automation)
+            {
+                await publisher.PublishAsync(expiring, cancellationToken);
+            }
         }
 
         // Headers can only be judged from a real response; while the site is down the previous findings stay.

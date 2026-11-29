@@ -26,7 +26,11 @@ import {
 import { AuthService } from '../../core/auth/auth.service';
 import { Notifier } from '../../shared/notifier.service';
 import { TaskDialog, TaskDialogData, TaskDialogResult } from './task-dialog';
+import { CustomFieldFilter, isKnownField } from '../customization/custom-field-filter';
+import { CustomFieldColumn, formatFieldValue } from '../customization/custom-field-column';
 import { SavedViews } from '../customization/saved-views';
+import { CustomFieldDefinition } from '../../core/api/customization-api';
+import { pickText } from '../../shared/view-state';
 
 interface Filters {
   scope: 'all' | 'mine' | 'overdue';
@@ -34,6 +38,8 @@ interface Filters {
   websiteId: string | null;
   showClosed: boolean;
   search: string;
+  fieldKey: string | null;
+  fieldValue: string;
 }
 
 const OPEN_COLUMNS: TaskStatus[] = ['Todo', 'InProgress', 'Review'];
@@ -50,6 +56,8 @@ const OPEN_COLUMNS: TaskStatus[] = ['Todo', 'InProgress', 'Review'];
     MatSelectModule,
     MatProgressBarModule,
     SavedViews,
+    CustomFieldFilter,
+    CustomFieldColumn,
   ],
   styles: `
     .kpis {
@@ -222,6 +230,22 @@ const OPEN_COLUMNS: TaskStatus[] = ['Todo', 'InProgress', 'Review'];
           <mat-button-toggle [value]="false">Açık işler</mat-button-toggle>
           <mat-button-toggle [value]="true">Kapananlar dahil</mat-button-toggle>
         </mat-button-toggle-group>
+        <app-custom-field-filter
+          entityType="Task"
+          [fieldKey]="filters().fieldKey"
+          [fieldValue]="filters().fieldValue"
+          (fieldKeyChange)="patch({ fieldKey: $event })"
+          (fieldValueChange)="patch({ fieldValue: $event })"
+          (changed)="reload()"
+          (loaded)="fieldDefs.set($event)"
+        />
+        <app-custom-field-column
+          entityType="Task"
+          [defs]="fieldDefs()"
+          [ids]="itemIds()"
+          [(columnKey)]="columnKey"
+          [(values)]="columnValues"
+        />
         <app-saved-views page="tasks" [state]="filters()" (apply)="applyView($event)" />
       </div>
 
@@ -251,6 +275,11 @@ const OPEN_COLUMNS: TaskStatus[] = ['Todo', 'InProgress', 'Review'];
                     <span [class.overdue]="t.isOverdue">· {{ t.dueDate | date: 'dd.MM.yyyy' }}{{ t.isOverdue ? ' (gecikti)' : '' }}</span>
                   }
                 </div>
+                @if (columnKey(); as key) {
+                  <div class="meta" style="margin-top: 6px">
+                    <span>{{ columnLabel() }}: {{ formatValue(columnValues()[t.id]) }}</span>
+                  </div>
+                }
               </button>
             } @empty {
               <p class="muted" style="margin: 8px">Görev yok.</p>
@@ -299,8 +328,13 @@ export class TasksPage {
   protected readonly priorityLabels = taskPriorityLabels;
   protected readonly typeLabels = taskTypeLabels;
 
-  protected readonly filters = signal<Filters>({ scope: 'all', assigneeId: null, websiteId: null, showClosed: false, search: '' });
+  protected readonly filters = signal<Filters>({ scope: 'all', assigneeId: null, websiteId: null, showClosed: false, search: '', fieldKey: null, fieldValue: '' });
+  protected readonly fieldDefs = signal<CustomFieldDefinition[]>([]);
   protected readonly items = signal<TaskItem[]>([]);
+  protected readonly itemIds = computed(() => this.items().map((t) => t.id));
+  protected readonly columnKey = signal<string | null>(null);
+  protected readonly columnValues = signal<Record<string, string>>({});
+  protected readonly columnLabel = computed(() => this.fieldDefs().find((d) => d.key === this.columnKey())?.label ?? '');
   protected readonly total = signal<number | null>(null);
   protected readonly summary = signal<TaskSummary | null>(null);
   protected readonly assignees = signal<Assignee[]>([]);
@@ -333,9 +367,13 @@ export class TasksPage {
     this.reload();
   }
 
+  protected formatValue(value: string | undefined): string {
+    return formatFieldValue(this.fieldDefs().find((d) => d.key === this.columnKey()) ?? null, value);
+  }
+
   /** A saved view replaces all filters; "Varsayılan" (null) goes back to the defaults. Unknown keys are ignored. */
   protected applyView(state: Filters | null): void {
-    const defaults: Filters = { scope: 'all', assigneeId: null, websiteId: null, showClosed: false, search: '' };
+    const defaults: Filters = { scope: 'all', assigneeId: null, websiteId: null, showClosed: false, search: '', fieldKey: null, fieldValue: '' };
     const s = state ?? defaults;
     this.filters.set({
       scope: s.scope === 'mine' || s.scope === 'overdue' ? s.scope : 'all',
@@ -343,8 +381,15 @@ export class TasksPage {
       websiteId: typeof s.websiteId === 'string' ? s.websiteId : null,
       showClosed: s.showClosed === true,
       search: typeof s.search === 'string' ? s.search.slice(0, 100) : '',
+      fieldKey: isKnownField(this.fieldDefs(), s.fieldKey) ? s.fieldKey : null,
+      fieldValue: isKnownField(this.fieldDefs(), s.fieldKey) ? pickText(s.fieldValue, 200) : '',
     });
     this.reload();
+  }
+
+  /** Updates filters without reloading (the custom field filter reloads on changed). */
+  protected patch(change: Partial<Filters>): void {
+    this.filters.update((f) => ({ ...f, ...change }));
   }
 
   protected setFilter(change: Partial<Filters>): void {
@@ -377,7 +422,7 @@ export class TasksPage {
       });
   }
 
-  private reload(): void {
+  protected reload(): void {
     const f = this.filters();
     this.loading.set(true);
     forkJoin({
@@ -390,6 +435,8 @@ export class TasksPage {
         websiteId: f.websiteId,
         includeClosed: f.showClosed || null,
         search: f.search || null,
+        fieldKey: f.fieldKey,
+        fieldValue: f.fieldKey ? f.fieldValue : null,
       }),
       summary: this.api.summary(),
     }).subscribe({
