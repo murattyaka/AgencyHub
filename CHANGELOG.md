@@ -4,6 +4,9 @@ Biçim: [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/). Sürümleme: S
 
 ## [Unreleased]
 
+### Düzeltildi – 2026-11-29
+- **Müşteriler ve Projeler tabloları boş görünüyordu:** özel alan sütunu için eklenen `columns` hesaplanmış değeri şablonda çağrılmadığından (`columns` yerine `columns()`) Material tablo çizilemiyordu; liste "0 kayıt" gösteriyordu. Canlı denemede yakalandı ve düzeltildi; birim testleri bu hatayı yakalamıyordu.
+
 ### Eklendi – 2026-11-29
 - **Ayar: "Fatura gecikme tetikleyicisi penceresi"** (`finance.overdueEventWindowDays`, varsayılan 7, 1–30 gün): "Fatura vadesi geçti" tetikleyicisinin ne kadar eski gecikmeleri kapsayacağı ajans başına ayarlanır. Testler değişmedi, ayar sayısı testleri 12/14'e güncellendi.
 - **Ayar: "SSL sertifikası uyarısı (Akış Stüdyosu)"** (`monitoring.sslWarningDays`, varsayılan 30, 1–90 gün; Ayarlar › Bildirim ve hatırlatmalar): "SSL sertifikası bitiyor" tetikleyicisinin eşiği artık ajans başına ayarlanır (ADR-048). Aksiyon Merkezi'ndeki SSL bulgularının sabit 30/7 gün eşikleri değişmedi. İzleme modülü `Settings.Contracts`'a bağımlı oldu. Testler: backend 820/820.
