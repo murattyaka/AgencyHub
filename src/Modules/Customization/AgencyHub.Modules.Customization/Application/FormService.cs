@@ -107,7 +107,7 @@ internal sealed class FormService
     /// <summary>Keys that would collide with Akış Stüdyosu fields of the "Form gönderildi" trigger.</summary>
     public static readonly IReadOnlySet<string> ReservedKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
     {
-        "formId", "formName", "submissionId", "leadId", "workflowName", "runDate", "approvedBy", "approvalComment", "hp",
+        "formId", "formName", "submissionId", "leadId", "workflowName", "runDate", "approvedBy", "approvalComment", "createdTaskTitle", "emailRecipientCount", "hp",
     };
 
     private readonly CustomizationModuleDbContext _db;

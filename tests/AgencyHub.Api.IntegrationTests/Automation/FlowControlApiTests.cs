@@ -125,6 +125,36 @@ public sealed class FlowControlApiTests : IDisposable
     }
 
     [Fact]
+    public async Task Later_steps_can_use_the_results_of_earlier_steps_even_after_a_wait()
+    {
+        using var owner = await _factory.CreateAgencyUserClientAsync();
+        var agencyId = owner.User.AgencyId;
+        var workflow = await CreateAndPublishAsync(owner.Http, "Sonuç kullanan akış", new WorkflowDefinition(Manual(), null,
+        [
+            Task("Ana görev"),
+            Wait("1", "Hours"),
+            Task("Devam: {{createdTaskTitle}}"),
+            Email("Alıcı sayısı: {{emailRecipientCount}}", "Görev: {{createdTaskTitle}}"),
+            Email("Sonuç: {{emailRecipientCount}}", "Önceki e-posta {{emailRecipientCount}} alıcıya gitti."),
+        ]));
+
+        (await owner.Http.PostJsonAsync($"{Base}/{workflow.Id}/run", new { })).EnsureSuccessStatusCode();
+        await RunEngineAsync(agencyId);
+        await MoveResumeIntoThePastAsync(agencyId, workflow.Id);
+        await RunEngineAsync(agencyId);
+
+        var run = Assert.Single((await RunsAsync(owner.Http, workflow.Id)).Items);
+        var tasks = await (await owner.Http.GetPathAsync("/api/v1/tasks?search=Devam")).ReadAsync<PagedResult<WorkItemResponse>>();
+        Assert.Equal(RunStatus.Succeeded, run.Status);
+        Assert.Equal("Devam: Ana görev", Assert.Single(tasks.Items).Title);
+        // Before any e-mail was sent the count is still empty; afterwards it is available.
+        var first = Assert.Single(_mail.Sent, m => m.Subject == "Alıcı sayısı:");
+        Assert.Contains("Görev: Devam: Ana görev", first.TextBody, StringComparison.Ordinal); // the latest task step wins
+        var second = Assert.Single(_mail.Sent, m => m.Subject == "Sonuç: 1");
+        Assert.Contains("1 alıcıya gitti", second.TextBody, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Approval_pauses_the_run_until_the_selected_member_decides()
     {
         using var owner = await _factory.CreateAgencyUserClientAsync();

@@ -38,6 +38,7 @@ internal sealed class ActionFailedException : Exception
 /// <param name="WorkflowId">The workflow (webhook signing key).</param>
 /// <param name="Trigger">Human-readable trigger of the run.</param>
 /// <param name="TimeZone">The agency's time zone (default Türkiye).</param>
+/// <param name="Outputs">Collects the step's results for later steps (null = discarded).</param>
 internal sealed record ActionContext(
     Guid RunId,
     int Index,
@@ -48,8 +49,18 @@ internal sealed record ActionContext(
     DateTimeOffset Now,
     Guid WorkflowId = default,
     string Trigger = "",
-    TimeZoneInfo? TimeZone = null)
+    TimeZoneInfo? TimeZone = null,
+    IDictionary<string, string?>? Outputs = null)
 {
+    /// <summary>Publishes a result for later steps ({{placeholder}} / conditions); see <see cref="OutputKeys"/>.</summary>
+    public void SetOutput(string key, string? value)
+    {
+        if (Outputs is not null)
+        {
+            Outputs[key] = value;
+        }
+    }
+
     public string? Raw(string key) =>
         Action.Parameters.TryGetValue(key, out var value) && !string.IsNullOrWhiteSpace(value) ? value.Trim() : null;
 
@@ -63,6 +74,13 @@ internal sealed record ActionContext(
 
     /// <summary>Today in the agency's time zone.</summary>
     public DateOnly LocalToday => ScheduleCalculator.LocalDate(Now, TimeZone);
+}
+
+/// <summary>Data keys that actions fill for the steps after them (they are catalog common fields).</summary>
+internal static class OutputKeys
+{
+    public const string CreatedTaskTitle = "createdTaskTitle";
+    public const string EmailRecipientCount = "emailRecipientCount";
 }
 
 internal interface IActionExecutor
@@ -153,6 +171,7 @@ internal sealed class EmailActionExecutor : IActionExecutor
             throw new ActionFailedException("E-posta gönderilemedi (e-posta sunucusu hatası).", ex);
         }
 
+        context.SetOutput(OutputKeys.EmailRecipientCount, addresses.Length.ToString(CultureInfo.InvariantCulture));
         return $"{addresses.Length} alıcıya gönderildi.";
     }
 }
@@ -172,9 +191,10 @@ internal sealed class TaskActionExecutor : IActionExecutor
         var due = context.Number("dueInDays") is { } days ? context.LocalToday.AddDays(days) : (DateOnly?)null;
         var description = context.Text("description", 4000);
 
+        var title = context.Text("title", 200);
         await writer.CreateAsync(
             new AutomatedTask(
-                context.Text("title", 200),
+                title,
                 description.Length == 0 ? null : description,
                 priority,
                 context.Member("assigneeUserId"),
@@ -182,6 +202,7 @@ internal sealed class TaskActionExecutor : IActionExecutor
                 context.DataId("websiteId"),
                 $"Akış Stüdyosu: {context.WorkflowName}"),
             cancellationToken);
+        context.SetOutput(OutputKeys.CreatedTaskTitle, title);
         return "Görev oluşturuldu.";
     }
 }

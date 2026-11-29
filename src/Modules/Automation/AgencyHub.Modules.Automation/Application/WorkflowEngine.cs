@@ -317,7 +317,13 @@ internal sealed partial class WorkflowEngine
             {
                 var executor = _executors.FirstOrDefault(e => e.Type == action.Type)
                     ?? throw new ActionFailedException("Bu eylem bu sunucuda kullanılamıyor.");
-                var message = await executor.ExecuteAsync(new ActionContext(run.Id, pc, workflow.Name, action, data, fields, now, workflow.Id, run.Trigger, zone), cancellationToken);
+                var outputs = new Dictionary<string, string?>();
+                var message = await executor.ExecuteAsync(new ActionContext(run.Id, pc, workflow.Name, action, data, fields, now, workflow.Id, run.Trigger, zone, outputs), cancellationToken);
+                foreach (var (key, value) in outputs)
+                {
+                    data[key] = value; // the steps after this one see the result (kept when the run pauses)
+                }
+
                 steps.Add(Step(pc, instruction, label, StepStatus.Succeeded, message));
             }
             catch (Exception ex) when (ex is ActionFailedException or BusinessRuleException or NotFoundException or ConflictException or FluentValidation.ValidationException)

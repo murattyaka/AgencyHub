@@ -142,6 +142,10 @@ internal static class AutomationCatalog
         new("runDate", "Çalışma tarihi", FieldType.Text, Sample: "22.11.2026"),
         new("approvedBy", "Onaylayan", FieldType.Text, Sample: "Murat"),
         new("approvalComment", "Onay notu", FieldType.Text, Sample: "Uygundur."),
+
+        // Results of earlier steps (ActionContext.Outputs): empty until such a step has run in this run.
+        new(OutputKeys.CreatedTaskTitle, "Oluşturulan görev", FieldType.Text, Sample: "Siteyi kontrol et"),
+        new(OutputKeys.EmailRecipientCount, "E-postanın alıcı sayısı", FieldType.Number, Sample: "3"),
     ];
 
     public static readonly IReadOnlyList<EventTriggerInfo> Events =

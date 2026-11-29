@@ -321,3 +321,10 @@ SMTP ayarı yoksa e-postalar `.eml` dosyası olarak yazılır (geliştirmede `.l
 | P-15 | Anthropic API anahtarı ve faturalama | Platform geneli tek anahtar (uygulandı) · ajans bazlı anahtar | AI Danışmanı maliyeti |
 | P-16 | Ön muhasebe (F4–F5) | ✅ F3 (ADR-039) ve F5 altyapısı (ADR-040: sağlayıcıdan bağımsız, simülatör, ajans başına hesap) karara bağlandı. **Açık:** gerçek GİB özel entegratörünün seçimi + test hesabı · stok takibi · muhasebe programına doğrudan aktarım (şimdilik Excel) · online tahsilat (sanal POS) · modülün tüm ajanslara açılıp açılmayacağı | F4 otomasyon, F5 e-Fatura |
 | P-8 | Bir kullanıcı birden çok ajansa üye olabilir mi? | Evet (veri modeli destekliyor, login'de `agencyId` seçimi var) · Hayır | Davet akışı |
+
+## ADR-050 – Akış Stüdyosu: eylem sonuçları sonraki adımlarda kullanılabilir · Kabul · 2026-11-29
+**Karar (kullanıcı isteği "Eylem sonucu işine geç"):** Bir eylem, kendinden sonraki adımlar için sonuç değeri yayımlayabilir (`ActionContext.SetOutput`). Motor bu değerleri çalıştırmanın veri sözlüğüne yazar; böylece `{{alan}}` şablonlarında ve dal koşullarında kullanılır, bekleme/onay duraklamasında diğer veriyle birlikte saklanır.
+- **İlk çıktılar:** `createdTaskTitle` (Görev oluştur) ve `emailRecipientCount` (E-posta gönder). Ortak alan olarak kataloğa eklendi (`approvedBy` ile aynı kalıp); yeni sunucu ucu ya da veritabanı değişikliği yok. Form alan anahtarlarında ayrılmış sözcükler listesine eklendi.
+- **Anlam:** Adım çalışana kadar değer boştur (bilinmeyen alan gibi boş yazılır); aynı türden birden fazla adımda **en sonuncusu** geçerlidir. Adım numarasına göre adresleme yapılmadı: dallar ve sıra değişince numaralar kayar, teknik olmayan kullanıcı için kırılgan.
+**Gerekçe:** Mevcut veri sözlüğü ve şablon altyapısı yeniden kullanıldı; kod yolu eklenmedi (şablonlarda ifade/kod yok ilkesi korunur).
+**Sınırlar / ertelenen:** Doğrulama, çıktı alanını önceden çalışacak bir adım olup olmadığına bakmadan kabul eder (ortak alanlar gibi). Görev kimliği ve CRM takip bilgisi henüz yayımlanmıyor.

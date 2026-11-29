@@ -28,7 +28,7 @@ import { confirm } from '../../shared/confirm-dialog';
 import { Notifier } from '../../shared/notifier.service';
 
 /** Keys the server reserves for Akış Stüdyosu fields of the "Form gönderildi" trigger. */
-const RESERVED = ['formId', 'formName', 'submissionId', 'leadId', 'workflowName', 'runDate', 'approvedBy', 'approvalComment', 'hp'];
+const RESERVED = ['formId', 'formName', 'submissionId', 'leadId', 'workflowName', 'runDate', 'approvedBy', 'approvalComment', 'createdTaskTitle', 'emailRecipientCount', 'hp'];
 
 interface EditableField extends FormField {
   /** Not saved yet: the key still follows the label. */

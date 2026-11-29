@@ -4,6 +4,9 @@ Biçim: [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/). Sürümleme: S
 
 ## [Unreleased]
 
+### Eklendi – 2026-11-29 (eylem sonucu)
+- **Akış Stüdyosu: eylem sonucunu sonraki adımda kullanma:** "Görev oluştur" adımı `{{createdTaskTitle}}` ("Oluşturulan görev"), "E-posta gönder" adımı `{{emailRecipientCount}}` ("E-postanın alıcı sayısı") alanını doldurur; sonraki adımların metinlerinde ve dal koşullarında kullanılabilir. Değer, adım çalışana kadar boştur; aynı türden birden fazla adımda en sonuncusu geçerlidir; bekleme/onaydan sonra da korunur. Yeni alanlar ortak alanlardır (Çalışma tarihi gibi); form alan anahtarlarında ayrılmış sözcük oldu. Veritabanı değişikliği yok. Testler: backend 821/821, web 130/130.
+
 ### Düzeltildi – 2026-11-29
 - **Müşteriler ve Projeler tabloları boş görünüyordu:** özel alan sütunu için eklenen `columns` hesaplanmış değeri şablonda çağrılmadığından (`columns` yerine `columns()`) Material tablo çizilemiyordu; liste "0 kayıt" gösteriyordu. Canlı denemede yakalandı ve düzeltildi; birim testleri bu hatayı yakalamıyordu.
 
