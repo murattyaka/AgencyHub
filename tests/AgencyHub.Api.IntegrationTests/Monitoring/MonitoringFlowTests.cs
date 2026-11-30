@@ -106,6 +106,9 @@ public sealed class MonitoringFlowTests : IAsyncLifetime
         var queued = await SingleAsync<AutomationModuleDbContext, InboxEvent>(agencyId, db => db.Events);
         Assert.Equal((AutomationEventTypes.WebsiteDown, $"incident-down:{incident.Id}"), (queued.Type, queued.SourceKey));
         Assert.Equal(websiteId.ToString(), AutomationJson.ReadData(queued.DataJson)["websiteId"]);
+        Assert.Equal("Down", AutomationJson.ReadData(queued.DataJson)["siteStatus"]);
+        Assert.Equal("Down", (await RefreshAsync(agencyId, AutomationEventTypes.WebsiteDown, websiteId))?["siteStatus"]);
+        Assert.Null(await RefreshAsync(agencyId, AutomationEventTypes.WebsiteDown, Guid.NewGuid())); // unknown site
 
         var downMail = Assert.Single(Directory.GetFiles(_mailDirectory, "*.eml"));
         Assert.Contains($"To: {_adminEmail}", await File.ReadAllTextAsync(downMail, TestContext.Current.CancellationToken), StringComparison.Ordinal);
@@ -115,6 +118,7 @@ public sealed class MonitoringFlowTests : IAsyncLifetime
         await RunCheckAsync(agencyId, siteId);
 
         Assert.Equal(SiteState.Up, (await LoadSiteAsync(agencyId, siteId)).State);
+        Assert.Equal("Up", (await RefreshAsync(agencyId, AutomationEventTypes.WebsiteDown, websiteId))?["siteStatus"]); // a waiting "site down" flow sees the recovery
         var resolved = await SingleAsync<MonitoringModuleDbContext, Incident>(agencyId, db => db.Incidents);
         Assert.NotNull(resolved.ResolvedAtUtc);
         Assert.NotNull(resolved.RecoveryNotifiedAtUtc);
@@ -201,6 +205,13 @@ public sealed class MonitoringFlowTests : IAsyncLifetime
         db.Sites.Add(site);
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
         return (site.Id, websiteId);
+    }
+
+    private async Task<IReadOnlyDictionary<string, string?>?> RefreshAsync(Guid agencyId, string eventType, Guid websiteId)
+    {
+        using var scope = TenantScope(agencyId);
+        var refresher = scope.ServiceProvider.GetServices<IAutomationDataRefresher>().Single(r => r.EventType == eventType);
+        return await refresher.RefreshAsync(new Dictionary<string, string?> { ["websiteId"] = websiteId.ToString() }, TestContext.Current.CancellationToken);
     }
 
     private async Task RunCheckAsync(Guid agencyId, Guid siteId)

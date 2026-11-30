@@ -119,6 +119,11 @@ internal static class AutomationCatalog
         new(InvoicePaymentStatus.Paid, "Ödendi"), new(InvoicePaymentStatus.Cancelled, "İptal edildi"),
     ];
 
+    private static readonly IReadOnlyList<FieldOption> SiteStatuses =
+    [
+        new("Up", "Erişilebilir"), new("Down", "Erişilemiyor"),
+    ];
+
     public static readonly IReadOnlyList<FieldOption> Priorities =
     [
         new("Low", "Düşük"), new("Medium", "Orta"), new("High", "Yüksek"), new("Urgent", "Acil"),
@@ -150,20 +155,22 @@ internal static class AutomationCatalog
 
     public static readonly IReadOnlyList<EventTriggerInfo> Events =
     [
-        new(AutomationEventTypes.WebsiteDown, "Site erişilemiyor", "İzlenen bir site yanıt vermeyi bıraktığında.",
+        new(AutomationEventTypes.WebsiteDown, "Site erişilemiyor", "İzlenen bir site yanıt vermeyi bıraktığında. Site durumu, bekleme ya da onaydan sonra güncel haliyle okunur (ör. \"10 dakika sonra hâlâ erişilemiyorsa\").",
         [
             new("websiteId", "Site kimliği", FieldType.Text, Hidden: true),
             new("websiteName", "Site adı", FieldType.Text, Sample: "Örnek Mağaza"),
             new("url", "Adres", FieldType.Text, Sample: "https://www.example.com"),
+            new("siteStatus", "Site durumu (güncel)", FieldType.Choice, SiteStatuses, Sample: "Down"),
             new("cause", "Olası neden", FieldType.Text, Sample: "Sunucu hatası (5xx)"),
             new("recommendation", "Önerilen çözüm", FieldType.Text, Sample: "Barındırma firmasıyla iletişime geçin."),
             new("httpStatus", "HTTP durum kodu", FieldType.Number, Sample: "503"),
         ]),
-        new(AutomationEventTypes.WebsiteRecovered, "Site yeniden erişilebilir", "Erişilemeyen bir site yeniden yanıt verdiğinde.",
+        new(AutomationEventTypes.WebsiteRecovered, "Site yeniden erişilebilir", "Erişilemeyen bir site yeniden yanıt verdiğinde. Site durumu, bekleme ya da onaydan sonra güncel haliyle okunur.",
         [
             new("websiteId", "Site kimliği", FieldType.Text, Hidden: true),
             new("websiteName", "Site adı", FieldType.Text, Sample: "Örnek Mağaza"),
             new("url", "Adres", FieldType.Text, Sample: "https://www.example.com"),
+            new("siteStatus", "Site durumu (güncel)", FieldType.Choice, SiteStatuses, Sample: "Up"),
             new("cause", "Kesinti nedeni", FieldType.Text, Sample: "Sunucu hatası (5xx)"),
             new("downtimeMinutes", "Kesinti süresi (dk)", FieldType.Number, Sample: "12"),
         ]),

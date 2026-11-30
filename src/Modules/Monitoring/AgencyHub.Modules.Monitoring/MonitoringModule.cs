@@ -20,6 +20,8 @@ public static class MonitoringModule
         services.AddOptions<MonitoringOptions>().BindConfiguration(MonitoringOptions.SectionName);
         services.AddScoped<MonitoringQueries>();
         services.AddScoped<AgencyHub.Modules.Insights.Contracts.ISiteMetricsProvider, MonitoringMetrics>();
+        services.AddScoped<AgencyHub.Modules.Automation.Contracts.IAutomationDataRefresher>(sp => new SiteAutomationRefresher(sp.GetRequiredService<MonitoringModuleDbContext>(), AgencyHub.Modules.Automation.Contracts.AutomationEventTypes.WebsiteDown));
+        services.AddScoped<AgencyHub.Modules.Automation.Contracts.IAutomationDataRefresher>(sp => new SiteAutomationRefresher(sp.GetRequiredService<MonitoringModuleDbContext>(), AgencyHub.Modules.Automation.Contracts.AutomationEventTypes.WebsiteRecovered));
         return services;
     }
 

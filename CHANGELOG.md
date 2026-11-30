@@ -4,6 +4,9 @@ Biçim: [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/). Sürümleme: S
 
 ## [Unreleased]
 
+### Eklendi – 2026-11-29 (site durumu yenileyicisi)
+- **Akış Stüdyosu: "Site durumu (güncel)" alanı:** "Site erişilemiyor" ve "Site yeniden erişilebilir" tetikleyicilerine `{{siteStatus}}` alanı (Erişilebilir / Erişilemiyor) eklendi. Olay anında sabit değerle dolar; bekleme ya da onaydan sonra İzleme modülünden güncel hâliyle yeniden okunur (`SiteAutomationRefresher`). Böylece "site düştü → 10 dakika bekle → hâlâ erişilemiyorsa görev aç" akışı kurulabilir. Site artık izlenmiyorsa eski değer korunur. Veritabanı değişikliği yok. Testler: backend 821/821 (izleme akış testi genişletildi).
+
 ### Eklendi – 2026-11-29 (eylem sonucu)
 - **Akış Stüdyosu: eylem sonucunu sonraki adımda kullanma:** "Görev oluştur" adımı `{{createdTaskTitle}}` ("Oluşturulan görev"), "E-posta gönder" adımı `{{emailRecipientCount}}` ("E-postanın alıcı sayısı") alanını doldurur; sonraki adımların metinlerinde ve dal koşullarında kullanılabilir. Değer, adım çalışana kadar boştur; aynı türden birden fazla adımda en sonuncusu geçerlidir; bekleme/onaydan sonra da korunur. Yeni alanlar ortak alanlardır (Çalışma tarihi gibi); form alan anahtarlarında ayrılmış sözcük oldu. Veritabanı değişikliği yok. Testler: backend 821/821, web 130/130.
 

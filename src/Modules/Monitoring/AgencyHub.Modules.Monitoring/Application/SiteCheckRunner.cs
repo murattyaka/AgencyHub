@@ -197,6 +197,7 @@ internal sealed partial class SiteCheckRunner
             ["websiteName"] = site.Name,
             ["url"] = site.Url,
             ["cause"] = incident.Cause,
+            ["siteStatus"] = wentDown ? SiteAutomationData.Down : SiteAutomationData.Up,
         };
         if (wentDown)
         {
