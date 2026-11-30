@@ -24,6 +24,8 @@ public static class CrmModule
         services.AddScoped<Contracts.IOpportunityDirectory, OpportunityDirectory>();
         services.AddScoped<Contracts.ICrmFollowUpWriter, CrmFollowUpWriter>();
         services.AddScoped<Contracts.ICrmLeadWriter, CrmLeadWriter>();
+        // Akış Stüdyosu: live lead status, value and owner after waits and approvals.
+        services.AddScoped<AgencyHub.Modules.Automation.Contracts.IAutomationDataRefresher, LeadAutomationRefresher>();
         services.AddValidatorsFromAssemblyContaining<CrmService>(includeInternalTypes: true);
         return services;
     }

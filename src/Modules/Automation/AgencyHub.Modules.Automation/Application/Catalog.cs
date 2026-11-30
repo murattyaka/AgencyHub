@@ -140,6 +140,12 @@ internal static class AutomationCatalog
         new("SocialMedia", "Sosyal medya"), new("Event", "Etkinlik"), new("Other", "Diğer"),
     ];
 
+    private static readonly IReadOnlyList<FieldOption> LeadStatuses =
+    [
+        new("New", "Yeni"), new("Contacted", "İletişime geçildi"), new("Qualified", "Nitelikli"),
+        new("Converted", "Müşteriye dönüştü"), new("Lost", "Kaybedildi"),
+    ];
+
     /// <summary>Available in every workflow (added by the engine).</summary>
     public static readonly IReadOnlyList<TriggerField> CommonFields =
     [
@@ -182,7 +188,7 @@ internal static class AutomationCatalog
             new("daysLeft", "Kalan gün", FieldType.Number, Sample: "12"),
             new("expiresOn", "Bitiş tarihi", FieldType.Text, Sample: "10.12.2026"),
         ]),
-        new(AutomationEventTypes.LeadCreated, "Yeni aday eklendi", "CRM'e yeni bir aday (potansiyel müşteri) eklendiğinde.",
+        new(AutomationEventTypes.LeadCreated, "Yeni aday eklendi", "CRM'e yeni bir aday (potansiyel müşteri) eklendiğinde. Aday durumu, tahmini değer ve sorumlu, bekleme ya da onaydan sonra güncel haliyle okunur (ör. \"2 gün sonra hâlâ Yeni ise\").",
         [
             new("leadId", "Aday kimliği", FieldType.Text, Hidden: true),
             new("ownerUserId", "Sorumlu kimliği", FieldType.Text, Hidden: true),
@@ -191,8 +197,9 @@ internal static class AutomationCatalog
             new("email", "E-posta", FieldType.Text, Sample: "ayse@example.com"),
             new("phone", "Telefon", FieldType.Text, Sample: "0532 000 00 00"),
             new("source", "Kaynak", FieldType.Choice, LeadSources, Sample: "Website"),
+            new("leadStatus", "Aday durumu (güncel)", FieldType.Choice, LeadStatuses, Sample: "New"),
             new("ownerName", "Sorumlu", FieldType.Text, Sample: "Murat"),
-            new("estimatedValue", "Tahmini değer", FieldType.Number, Sample: "25000"),
+            new("estimatedValue", "Tahmini değer (güncel)", FieldType.Number, Sample: "25000"),
         ]),
         new(AutomationEventTypes.QuoteAccepted, "Teklif kabul edildi", "Bir teklif kabul edildi olarak işaretlendiğinde.",
         [

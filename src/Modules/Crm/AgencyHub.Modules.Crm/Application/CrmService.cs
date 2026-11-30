@@ -136,6 +136,7 @@ internal sealed class CrmService
             ["ownerName"] = lead.OwnerName,
             ["ownerUserId"] = lead.OwnerUserId?.ToString(),
             ["estimatedValue"] = lead.EstimatedValue?.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            ["leadStatus"] = lead.Status.ToString(),
         };
         foreach (var publisher in _automation)
         {

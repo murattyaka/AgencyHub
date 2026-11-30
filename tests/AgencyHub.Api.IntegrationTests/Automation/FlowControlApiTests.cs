@@ -155,6 +155,41 @@ public sealed class FlowControlApiTests : IDisposable
     }
 
     [Fact]
+    public async Task Lead_flow_waits_then_acts_on_the_live_lead_status()
+    {
+        using var owner = await _factory.CreateAgencyUserClientAsync();
+        var agencyId = owner.User.AgencyId;
+        var workflow = await CreateAndPublishAsync(owner.Http, "Aday takibi", new WorkflowDefinition(
+            new TriggerDefinition(TriggerKind.Event, AutomationEventTypes.LeadCreated, null),
+            null,
+            [
+                Wait("2", "Days"),
+                Branch(
+                    new ConditionGroup(ConditionMatch.All, [new ConditionRule("leadStatus", ConditionOperator.Equals, "New")]),
+                    then: [Email("Hâlâ yeni: {{leadName}}", "Durum: {{leadStatus}}, değer: {{estimatedValue}}")],
+                    @else: [Email("İlgilenildi: {{leadName}}", "Durum: {{leadStatus}}, değer: {{estimatedValue}}")]),
+            ]));
+
+        var ignored = await owner.Http.CreateAndReadIdAsync("/api/v1/crm/leads", new { name = "İlgisiz Aday", source = "Website", status = "New", estimatedValue = 1000 });
+        var handled = await owner.Http.CreateAndReadIdAsync("/api/v1/crm/leads", new { name = "İlgili Aday", source = "Website", status = "New", estimatedValue = 1000 });
+        await RunEngineAsync(agencyId);
+        Assert.All((await RunsAsync(owner.Http, workflow.Id)).Items, r => Assert.Equal(RunStatus.Waiting, r.Status));
+
+        // During the wait one lead is contacted and its value changes; then two days "pass".
+        (await owner.Http.PutJsonAsync($"/api/v1/crm/leads/{handled}", new { name = "İlgili Aday", source = "Website", status = "Contacted", estimatedValue = 2500 }))
+            .EnsureSuccessStatusCode();
+        await MoveResumeIntoThePastAsync(agencyId, workflow.Id);
+        await RunEngineAsync(agencyId);
+
+        Assert.All((await RunsAsync(owner.Http, workflow.Id)).Items, r => Assert.Equal(RunStatus.Succeeded, r.Status));
+        var stillNew = Assert.Single(_mail.Sent, m => m.Subject == "Hâlâ yeni: İlgisiz Aday");
+        var contacted = Assert.Single(_mail.Sent, m => m.Subject == "İlgilenildi: İlgili Aday");
+        Assert.Contains("Durum: Yeni, değer: 1.000", stillNew.TextBody, StringComparison.Ordinal); // choices and numbers read like in the UI
+        Assert.Contains("Durum: İletişime geçildi, değer: 2.500", contacted.TextBody, StringComparison.Ordinal);
+        Assert.NotEqual(ignored, handled);
+    }
+
+    [Fact]
     public async Task Approval_pauses_the_run_until_the_selected_member_decides()
     {
         using var owner = await _factory.CreateAgencyUserClientAsync();
