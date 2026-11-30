@@ -1,6 +1,6 @@
 import { ActionDefinition, AutomationCatalog, WorkflowTemplate, filterTemplates, templatePreview } from '../../core/api/automation-api';
 import { stepSummary } from './flow-canvas';
-import { MAIN, countSteps, dropBlocker, errorPath, insertStep, listAt, moveStep, parseKey, pathKey, removeStep, replaceStep } from './flow-ops';
+import { MAIN, MAX_OFFSET, countSteps, dropBlocker, errorPath, hasOffsets, insertStep, listAt, moveStep, offsetStep, parseKey, pathKey, removeStep, replaceStep, resetOffsets } from './flow-ops';
 
 const step = (title: string): ActionDefinition => ({ type: 'task.create', parameters: { title } });
 const branch = (then: ActionDefinition[], otherwise: ActionDefinition[] = []): ActionDefinition => ({
@@ -66,6 +66,31 @@ describe('flow canvas operations', () => {
     const big = Array.from({ length: 9 }, () => branch([step('a'), step('b')])); // 27 steps
     expect(insertStep(big, MAIN, 9, branch([step('c'), step('d')]))).not.toBeNull(); // 27 + 3 = 30: allowed
     expect(insertStep(big, MAIN, 9, branch([step('c'), step('d'), step('e')]))).toBeNull(); // 31
+  });
+
+  it('moves nodes freely (visual only) and stores nothing for a node back at its place', () => {
+    const actions = [step('A'), branch([step('Y1')])];
+    const moved = offsetStep(actions, MAIN, 0, 40.4, -25)!;
+    expect(moved[0].offsetX).toBe(40);
+    expect(moved[0].offsetY).toBe(-25);
+    expect(moved.map((a) => a.type)).toEqual(['task.create', 'flow.branch']); // order is unchanged
+    expect(hasOffsets(moved)).toBe(true);
+
+    const inPath = offsetStep(moved, 'b1:then', 0, 5, 6);
+    expect(listAt(inPath, 'b1:then')![0].offsetX).toBe(5);
+    expect(offsetStep(inPath, 'b1:then', 0, 99999, -99999)[1].then![0]).toMatchObject({ offsetX: MAX_OFFSET, offsetY: -MAX_OFFSET });
+
+    const back = offsetStep(moved, MAIN, 0, 0, 0);
+    expect('offsetX' in back[0]).toBe(false);
+    expect(hasOffsets(back)).toBe(false);
+    expect(hasOffsets(resetOffsets(inPath))).toBe(false);
+    expect(offsetStep(actions, MAIN, 7, 1, 1)).toBe(actions); // unknown index: untouched
+  });
+
+  it('keeps the node position when a step moves between lists', () => {
+    const placed = offsetStep([step('A'), branch([step('Y1')])], MAIN, 0, 10, 20);
+    const next = moveStep(placed, MAIN, 0, 'b1:else', 0)!;
+    expect(listAt(next, 'b0:else')![0]).toMatchObject({ offsetX: 10, offsetY: 20 });
   });
 });
 

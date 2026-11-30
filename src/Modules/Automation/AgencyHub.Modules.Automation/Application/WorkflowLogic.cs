@@ -11,6 +11,9 @@ internal sealed record DefinitionError(string Path, string Message);
 /// <summary>Checks a definition against the catalog. Messages are Turkish: the editor shows them to non-developers.</summary>
 internal static partial class DefinitionValidator
 {
+    /// <summary>Largest distance (px) a canvas node may be moved from its automatic place.</summary>
+    public const int MaxCanvasOffset = 2000;
+
     /// <param name="definition">The workflow.</param>
     /// <param name="tenant">The agency's custom fields and forms; null = fixed catalog only (form triggers then need just a form id).</param>
     public static IReadOnlyList<DefinitionError> Validate(WorkflowDefinition? definition, TenantCatalog? tenant = null)
@@ -251,6 +254,16 @@ internal static partial class DefinitionValidator
 
     private static void ValidateSpecial(ActionDefinition action, string path, IReadOnlyList<TriggerField> fields, List<DefinitionError> errors, bool insideBranch)
     {
+        if (action.OffsetX is > MaxCanvasOffset or < -MaxCanvasOffset)
+        {
+            errors.Add(new($"{path}.offsetX", $"Düğüm konumu {MaxCanvasOffset} pikselden fazla kaydırılamaz."));
+        }
+
+        if (action.OffsetY is > MaxCanvasOffset or < -MaxCanvasOffset)
+        {
+            errors.Add(new($"{path}.offsetY", $"Düğüm konumu {MaxCanvasOffset} pikselden fazla kaydırılamaz."));
+        }
+
         var isBranch = action.Type == AutomationCatalog.BranchAction;
         if (!isBranch && (action.Conditions is not null || action.Then is { Count: > 0 } || action.Else is { Count: > 0 }))
         {

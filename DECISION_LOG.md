@@ -328,3 +328,8 @@ SMTP ayarı yoksa e-postalar `.eml` dosyası olarak yazılır (geliştirmede `.l
 - **Anlam:** Adım çalışana kadar değer boştur (bilinmeyen alan gibi boş yazılır); aynı türden birden fazla adımda **en sonuncusu** geçerlidir. Adım numarasına göre adresleme yapılmadı: dallar ve sıra değişince numaralar kayar, teknik olmayan kullanıcı için kırılgan.
 **Gerekçe:** Mevcut veri sözlüğü ve şablon altyapısı yeniden kullanıldı; kod yolu eklenmedi (şablonlarda ifade/kod yok ilkesi korunur).
 **Sınırlar / ertelenen:** Doğrulama, çıktı alanını önceden çalışacak bir adım olup olmadığına bakmadan kabul eder (ortak alanlar gibi). Görev kimliği ve CRM takip bilgisi henüz yayımlanmıyor.
+## ADR-051 – Akış Stüdyosu: serbest düğüm konumu yalnızca görsel · Kabul · 2026-11-30
+**Karar (kullanıcı isteği "Konumu ekle"):** Adım tanımına isteğe bağlı `offsetX` / `offsetY` (px, ±2000) eklendi; tuvalde düğüm otomatik yerinden bu kadar kaydırılarak çizilir. Konum **hiçbir zaman çalışma sırasını belirlemez**: sıra yine listedeki sıradır, motor ve `WorkflowProgram` alanları okumaz.
+- **Neden tam serbest tuval değil:** Akış sıralı ve dallı bir listedir; düğümleri mutlak koordinata taşımak sırayı görsel olarak yanıltıcı yapar ve CDK sürükle-bırakla çatışır. Otomatik yerleşim korunur, konum bir fark (ofset) olarak üstüne biner.
+- **Saklama:** Tanım zaten JSON; veritabanı şeması değişmedi. (0,0) ofset saklanmaz. Sunucu sınırı aşan konumu `definition.actions[n].offsetX/Y` hatasıyla reddeder. Sürüm farkı konum değişikliğini saymaz.
+**Sınırlar:** Bağlantı çizgileri otomatik yerde kalır (taşınan düğüm çizgiden ayrılabilir); taşınan düğüm dar kapta kırpılabilir. Dal düğümünü sürükleyerek yeniden sıralama hâlâ yok.

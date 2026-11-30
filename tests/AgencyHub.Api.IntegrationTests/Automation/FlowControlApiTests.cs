@@ -308,6 +308,26 @@ public sealed class FlowControlApiTests : IDisposable
         Assert.Contains("definition.actions[0].url", problem, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task Node_positions_are_saved_with_the_flow_but_never_change_how_it_runs()
+    {
+        using var owner = await _factory.CreateAgencyUserClientAsync();
+        var moved = Task("Taşınan görev") with { OffsetX = 120, OffsetY = -40 };
+        var home = Task("Yerinde") with { OffsetX = 0, OffsetY = 0 };
+
+        var workflow = await CreateAndPublishAsync(owner.Http, "Konumlu akış", new WorkflowDefinition(Manual(), null, [moved, home]));
+
+        Assert.Equal(120, workflow.Draft.Actions[0].OffsetX);
+        Assert.Equal(-40, workflow.Draft.Actions[0].OffsetY);
+        Assert.Null(workflow.Draft.Actions[1].OffsetX); // a node at its automatic place stores nothing
+        Assert.Null(workflow.Draft.Actions[1].OffsetY);
+
+        using var tooFar = await owner.Http.PostJsonAsync(Base, new WorkflowRequest("Çok uzak", null,
+            new WorkflowDefinition(Manual(), null, [Task("x") with { OffsetX = 5000 }])));
+        Assert.Equal(HttpStatusCode.BadRequest, tooFar.StatusCode);
+        Assert.Contains("definition.actions[0].offsetX", await tooFar.Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
+    }
+
     // ---- Helpers ----------------------------------------------------------------------------------
 
     private static TriggerDefinition Manual() => new(TriggerKind.Manual, null, null);

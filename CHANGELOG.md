@@ -4,6 +4,12 @@ Biçim: [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/). Sürümleme: S
 
 ## [Unreleased]
 
+### Eklendi – 2026-11-30 (tuvalde yakınlaştırma ve harita)
+- Akış tuvaline yakınlaştırma (%50–%150; − / % / + düğmeleri ve Ctrl + fare tekerleği) ve yan panele "Harita" eklendi: tüm adımlar küçük bir özet olarak görünür, birine tıklayınca adım seçilir ve tuvalde görünür hale getirilir. Yakınlaştırma düzeyi tarayıcıda hatırlanır. Yalnızca arayüz değişikliği; akış tanımı ve veritabanı değişmedi.
+- **Serbest konumlu düğümler (ADR-051):** Araç çubuğundaki "✥ Serbest taşı" açıkken her düğümdeki ✥ tutamacı sürüklenerek düğüm otomatik yerinden kaydırılır; "Düzeni sıfırla" hepsini geri alır. Konum akış tanımında adımın isteğe bağlı `offsetX/offsetY` alanlarında (±2000 px) saklanır, kayıt, dışa/içe aktarma ve sürümlerle birlikte gider; **çalışma sırasını etkilemez**, sürüm farkı ekranında değişiklik sayılmaz. (0,0)'a dönen düğüm hiçbir şey saklamaz. Veritabanı şeması değişmedi (tanım zaten JSON).
+- Test: yeni birim (konum sınırı), entegrasyon (kaydet/oku, 0'ın saklanmaması, sınır aşımı 400) ve web (taşıma, sıfırlama, adım listeler arası taşınınca konumun korunması) testleri. Backend 826/826, web 132/132.
+- Tarayıcıda doğrulandı: %80'de adımı Evet yolundan Hayır yoluna sürükleme çalışıyor; harita tıklaması adımı seçiyor; serbest taşıma kaydedilip sayfa yenilenince yerinde duruyor, sıfırlayınca siliniyor.
+
 ### Eklendi – 2026-11-29 (site durumu yenileyicisi)
 - **Akış Stüdyosu: "Site durumu (güncel)" alanı:** "Site erişilemiyor" ve "Site yeniden erişilebilir" tetikleyicilerine `{{siteStatus}}` alanı (Erişilebilir / Erişilemiyor) eklendi. Olay anında sabit değerle dolar; bekleme ya da onaydan sonra İzleme modülünden güncel hâliyle yeniden okunur (`SiteAutomationRefresher`). Böylece "site düştü → 10 dakika bekle → hâlâ erişilemiyorsa görev aç" akışı kurulabilir. Site artık izlenmiyorsa eski değer korunur. Veritabanı değişikliği yok. Testler: backend 821/821 (izleme akış testi genişletildi).
 

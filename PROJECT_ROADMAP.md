@@ -82,7 +82,7 @@ Kalanlar (öncelik sırasıyla):
 | **4. Görsel tuval (ADR-047)** | Sürükle-bırak akış tuvali (Liste/Tuval geçişi, palet, yan panel, kural kontrolü), kategorili ve önizlemeli şablon galerisi | ✅ 2026-11-23 |
 | **Ayarlar (ADR-048)** | Parametrik ajans ayarları (hatırlatma/otomasyon saati ve süreleri, akış/form sınırları, ana renk, varsayılan tema), platform ayarları (varsayılan ve sınırlar, saklama süreleri), platform yöneticisi yapılandırması | ✅ 2026-11-24 |
 | Ayarlar – kalanlar | Saat dilimi ✅ (ADR-049; kalan: izleme bildirimleri, sunucudaki varsayılan iş günü, `| date` boruları), tarih/sayı biçimi, logo (dosya depolama kararı), hatırlatma kademeleri, tarih/sayı biçimi, ayar değişiklik denetim günlüğü, daha fazla değerin kataloga bağlanması (SEO/izleme eşikleri, haftalık rapor günü) | ⏳ |
-| 4b. Kalanlar | Serbest konumlu düğümler, yakınlaştırma/mini harita, dal düğümünü sürükleme | ⏳ (akışları dışa/içe aktarma, sürüm farkı görüntüleme ✅ 2026-11-29) |
+| 4b. Kalanlar | Dal düğümünü sürükleme | ⏳ (akışları dışa/içe aktarma, sürüm farkı görüntüleme ✅ 2026-11-29; yakınlaştırma + harita + serbest düğüm konumu ✅ 2026-11-30) |
 
 1. aşama kalanları: outbox ile atomik olay yazımı, çok Worker kilidi, sürüm farkı görüntüleme, akışları dışa/içe aktarma, Teams/Telegram eyleminin canlı doğrulanması.
 

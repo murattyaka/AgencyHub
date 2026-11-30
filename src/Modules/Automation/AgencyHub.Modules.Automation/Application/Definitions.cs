@@ -63,12 +63,16 @@ internal sealed record ConditionRule(string Field, ConditionOperator Operator, s
 /// <param name="Conditions">Branch ("flow.branch") only: the question that picks the path.</param>
 /// <param name="Then">Branch only: steps when the conditions match ("Evet").</param>
 /// <param name="Else">Branch only: steps otherwise ("Hayır").</param>
+/// <param name="OffsetX">Canvas only: how far the node was moved right (px) from its automatic place. Never affects execution.</param>
+/// <param name="OffsetY">Canvas only: how far the node was moved down (px) from its automatic place. Never affects execution.</param>
 internal sealed record ActionDefinition(
     string Type,
     IReadOnlyDictionary<string, string?> Parameters,
     ConditionGroup? Conditions = null,
     IReadOnlyList<ActionDefinition>? Then = null,
-    IReadOnlyList<ActionDefinition>? Else = null);
+    IReadOnlyList<ActionDefinition>? Else = null,
+    int? OffsetX = null,
+    int? OffsetY = null);
 
 internal static class AutomationJson
 {

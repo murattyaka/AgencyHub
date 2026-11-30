@@ -480,6 +480,9 @@ internal sealed class AutomationService
                 Conditions = branch ? NormalizeConditions(a.Conditions) ?? new ConditionGroup(ConditionMatch.All, []) : null,
                 Then = branch ? NormalizeActions(a.Then) : null,
                 Else = branch ? NormalizeActions(a.Else) : null,
+                // A node back at its automatic place stores nothing.
+                OffsetX = a.OffsetX is null or 0 && a.OffsetY is null or 0 ? null : a.OffsetX ?? 0,
+                OffsetY = a.OffsetX is null or 0 && a.OffsetY is null or 0 ? null : a.OffsetY ?? 0,
             };
         }).ToList();
 

@@ -138,6 +138,34 @@ export function replaceStep(actions: ActionDefinition[], at: ListKey, index: num
   return list ? withList(actions, at, list.map((a, i) => (i === index ? step : a))) : actions;
 }
 
+/** Largest distance a node may be moved from its automatic place, as on the server. */
+export const MAX_OFFSET = 2000;
+
+/** Moves one node (visual only); a node back at (0, 0) stores nothing. */
+export function offsetStep(actions: ActionDefinition[], at: ListKey, index: number, x: number, y: number): ActionDefinition[] {
+  const list = listAt(actions, at);
+  const step = list?.[index];
+  if (!step) {
+    return actions;
+  }
+  const dx = Math.max(-MAX_OFFSET, Math.min(MAX_OFFSET, Math.round(x)));
+  const dy = Math.max(-MAX_OFFSET, Math.min(MAX_OFFSET, Math.round(y)));
+  const { offsetX: _x, offsetY: _y, ...rest } = step;
+  return replaceStep(actions, at, index, dx === 0 && dy === 0 ? rest : { ...rest, offsetX: dx, offsetY: dy });
+}
+
+/** Removes every manual node position (back to the automatic layout). */
+export function resetOffsets(actions: ActionDefinition[]): ActionDefinition[] {
+  return actions.map((a) => {
+    const { offsetX: _x, offsetY: _y, ...rest } = a;
+    return { ...rest, ...(a.then ? { then: resetOffsets(a.then) } : {}), ...(a.else ? { else: resetOffsets(a.else) } : {}) };
+  });
+}
+
+export function hasOffsets(actions: ActionDefinition[]): boolean {
+  return actions.some((a) => !!a.offsetX || !!a.offsetY || hasOffsets(a.then ?? []) || hasOffsets(a.else ?? []));
+}
+
 function clamp(index: number, length: number): number {
   return Math.max(0, Math.min(index, length));
 }

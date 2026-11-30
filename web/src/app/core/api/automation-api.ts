@@ -65,6 +65,9 @@ export interface ActionDefinition {
   conditions?: ConditionGroup | null;
   then?: ActionDefinition[] | null;
   else?: ActionDefinition[] | null;
+  /** Canvas only: how far the node was moved from its automatic place (px). Never affects how the flow runs. */
+  offsetX?: number | null;
+  offsetY?: number | null;
 }
 
 export interface WorkflowDefinition {

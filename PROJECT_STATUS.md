@@ -189,7 +189,7 @@ Bu dosyada yalnızca **doğrulanmış** durum yer alır. "Tamamlandı" ifadesi; 
 
 ## Sonraki öncelikler
 1. Push ve CI'nin ilk koşusu (commit 248bd97 yerelde hazır)
-1a. Akış Stüdyosu yol haritası tamam (1–4). Kalanlar: 2b, 3b ve 4b (CAPTCHA kararı, formda dosya yükleme, iframe gömme; görev panosunda seçilen özel alan kartlarda gösteriliyor). Görünümler Görevler/Müşteriler/Adaylar'da, giden webhook yeniden denemesi ve müşteri, proje ve görev listesinde özel alanla filtreleme tamam (canlı tarayıcıda denenmedi). Testler: backend 821/821, web 130/130 (akış dışa/içe aktarma, sürüm farkı ve eylem sonucunu sonraki adımda kullanma da tamam; proje özel alan filtresi/sütunu canlı denendi).
+1a. Akış Stüdyosu yol haritası tamam (1–4). Kalanlar: 2b, 3b ve 4b (CAPTCHA kararı, formda dosya yükleme, iframe gömme; görev panosunda seçilen özel alan kartlarda gösteriliyor). Görünümler Görevler/Müşteriler/Adaylar'da, giden webhook yeniden denemesi ve müşteri, proje ve görev listesinde özel alanla filtreleme tamam (canlı tarayıcıda denenmedi). Testler: backend 826/826, web 132/132 (akış dışa/içe aktarma, sürüm farkı, eylem sonucunu sonraki adımda kullanma, tuvalde yakınlaştırma + harita + serbest düğüm konumu da tamam, son ikisi canlı denendi; proje özel alan filtresi/sütunu canlı denendi).
 1b. F5 gerçek entegratör adaptörü (entegratör seçimi + test hesabı, P-16) · production SMTP (P-11; müşteri hatırlatmaları ve özet için gerekli)
 2. Anahtarların tanımlanıp Claude / Google / Clarity / PSI / Teams-Telegram'ın canlı doğrulanması
 3. Teknik borç 20, 22, 38, 40 (dağıtık kilit, uptime özet tabloları, zamanlayıcı ölçeği, rapor önbelleği)

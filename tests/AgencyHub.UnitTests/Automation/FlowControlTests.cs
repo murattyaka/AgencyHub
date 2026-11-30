@@ -85,6 +85,19 @@ public sealed class FlowControlTests
         Assert.Empty(DefinitionValidator.Validate(Lead(Wait(amount, unit), Task("Sonra"))));
     }
 
+    [Theory]
+    [InlineData(0, 0, true)]
+    [InlineData(2000, -2000, true)]
+    [InlineData(2001, 0, false)]
+    [InlineData(0, -2001, false)]
+    public void Node_positions_are_limited_but_never_block_a_valid_flow(int x, int y, bool valid)
+    {
+        var errors = DefinitionValidator.Validate(Lead(Task("a") with { OffsetX = x, OffsetY = y }));
+
+        Assert.Equal(valid, errors.Count == 0);
+        Assert.Equal(!valid, errors.Any(e => e.Path is "actions[0].offsetX" or "actions[0].offsetY"));
+    }
+
     [Fact]
     public void Waits_longer_than_ninety_days_are_refused()
     {

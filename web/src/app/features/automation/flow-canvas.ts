@@ -14,7 +14,7 @@ import {
   newAction,
 } from '../../core/api/automation-api';
 import { Assignee } from '../../core/api/work-api';
-import { ListKey, MAIN, countSteps, dropBlocker, errorPath, insertStep, listAt, moveStep, pathKey, removeStep, replaceStep } from './flow-ops';
+import { ListKey, MAIN, countSteps, dropBlocker, errorPath, hasOffsets, insertStep, listAt, moveStep, offsetStep, pathKey, removeStep, replaceStep, resetOffsets } from './flow-ops';
 import { StepForm } from './step-form';
 
 /** What is being dragged: an existing step, or a new step from the palette. */
@@ -47,6 +47,104 @@ const UNIT_LABELS: Record<string, string> = { Minutes: 'dakika', Hours: 'saat', 
       .layout {
         grid-template-columns: 1fr;
       }
+    }
+    .canvas {
+      min-width: 0;
+    }
+    .toolbar {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin-bottom: 4px;
+    }
+    .zoom-btn {
+      white-space: nowrap;
+      padding: 0 8px;
+      border: 1px solid var(--ah-outline);
+      background: var(--ah-bg);
+      color: inherit;
+      border-radius: 8px;
+      min-width: 32px;
+      height: 28px;
+      cursor: pointer;
+      font: var(--mat-sys-label-large);
+    }
+    .zoom-btn.pct {
+      min-width: 56px;
+    }
+    .zoom-btn:disabled {
+      opacity: 0.4;
+      cursor: default;
+    }
+    .zoom-btn.on {
+      background: var(--ah-primary);
+      color: var(--mat-sys-on-primary, #fff);
+    }
+    .grip {
+      cursor: move;
+      touch-action: none;
+      padding: 0 4px;
+      color: var(--ah-primary);
+      font-size: 16px;
+      line-height: 1;
+    }
+    .node.moved {
+      box-shadow: 0 4px 12px rgb(0 0 0 / 25%);
+      position: relative;
+      z-index: 1;
+    }
+    .toolbar .hint {
+      color: var(--ah-muted);
+      font: var(--mat-sys-body-small);
+      margin-left: 8px;
+    }
+    .map-title {
+      margin: 16px 0 6px;
+    }
+    .minimap {
+      border: 1px solid var(--ah-outline);
+      border-radius: 8px;
+      padding: 6px;
+      max-height: 220px;
+      overflow: auto;
+    }
+    .mini-list {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+    }
+    .mini-paths {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px;
+      border-left: 2px solid var(--ah-outline);
+      padding-left: 4px;
+      margin-left: 6px;
+    }
+    .mini {
+      border: 1px solid var(--ah-outline);
+      border-left: 3px solid var(--ah-primary);
+      border-radius: 4px;
+      background: var(--ah-bg);
+      color: inherit;
+      font: var(--mat-sys-label-small);
+      text-align: left;
+      padding: 1px 4px;
+      cursor: pointer;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .mini.control {
+      border-left-color: var(--ah-warn);
+    }
+    .mini.selected {
+      outline: 2px solid var(--ah-primary);
+    }
+    .mini.invalid {
+      border-color: var(--ah-bad);
     }
     .flow {
       display: flex;
@@ -251,7 +349,18 @@ const UNIT_LABELS: Record<string, string> = { Minutes: 'dakika', Hours: 'saat', 
   `,
   template: `
     <div class="layout">
-      <div class="flow" aria-label="Akış tuvali">
+      <div class="canvas">
+      <div class="toolbar" role="group" aria-label="Yakınlaştırma">
+        <button type="button" class="zoom-btn" (click)="zoomBy(-0.1)" [disabled]="zoom() <= minZoom" aria-label="Uzaklaştır" title="Uzaklaştır">−</button>
+        <button type="button" class="zoom-btn pct" (click)="resetZoom()" title="%100'e dön">%{{ zoomPercent() }}</button>
+        <button type="button" class="zoom-btn" (click)="zoomBy(0.1)" [disabled]="zoom() >= maxZoom" aria-label="Yakınlaştır" title="Yakınlaştır">+</button>
+        <button type="button" class="zoom-btn" [class.on]="free()" (click)="free.set(!free())" [attr.aria-pressed]="free()" title="Düğümleri tuvalde dilediğiniz yere kaydırın (yalnızca görünümü değiştirir, çalışma sırasını değil)">✥ Serbest taşı</button>
+        @if (anyOffsets()) {
+          <button type="button" class="zoom-btn" (click)="resetLayout()" title="Tüm düğümleri otomatik yerine döndür">Düzeni sıfırla</button>
+        }
+        <span class="hint">{{ free() ? 'Düğümdeki ✥ tutamacını sürükleyin. Çalışma sırası değişmez.' : 'Ctrl + fare tekerleği de yakınlaştırır' }}</span>
+      </div>
+      <div class="flow" aria-label="Akış tuvali" [style.zoom]="zoom()" (wheel)="onWheel($event)">
         <div class="node start">
           <div>
             <div class="title">Başlangıç</div>
@@ -273,6 +382,7 @@ const UNIT_LABELS: Record<string, string> = { Minutes: 'dakika', Hours: 'saat', 
 
         <div class="line"></div>
         <div class="node end"><div class="title">Bitiş</div></div>
+      </div>
       </div>
 
       <aside class="side">
@@ -320,7 +430,38 @@ const UNIT_LABELS: Record<string, string> = { Minutes: 'dakika', Hours: 'saat', 
             <p class="help" style="margin-top: 8px">Seçtiğiniz adım "{{ targetLabel(t.key) }}" bölümüne {{ t.index + 1 }}. sıraya eklenecek.</p>
           }
         }
+        @if (actions().length > 0) {
+          <h3 class="map-title">Harita</h3>
+          <nav class="minimap" aria-label="Akış haritası">
+            <ng-container *ngTemplateOutlet="miniTpl; context: { key: main, steps: actions() }" />
+          </nav>
+        }
       </aside>
+
+      <ng-template #miniTpl let-key="key" let-steps="steps">
+        <div class="mini-list">
+          @for (step of steps; track $index; let i = $index) {
+            <button
+              type="button"
+              class="mini"
+              [class.control]="info(step.type)?.control"
+              [class.selected]="isSelected(key, i)"
+              [class.invalid]="hasErrors(key, i)"
+              (click)="jumpTo(key, i)"
+              [title]="info(step.type)?.label ?? step.type"
+              [attr.aria-label]="(info(step.type)?.label ?? step.type) + ' adımına git'"
+            >
+              {{ info(step.type)?.label ?? step.type }}
+            </button>
+            @if (step.type === branchType) {
+              <div class="mini-paths">
+                <ng-container *ngTemplateOutlet="miniTpl; context: { key: pathKey(keyIndex(key, i), 'then'), steps: step.then ?? [] }" />
+                <ng-container *ngTemplateOutlet="miniTpl; context: { key: pathKey(keyIndex(key, i), 'else'), steps: step.else ?? [] }" />
+              </div>
+            }
+          }
+        </div>
+      </ng-template>
 
       <ng-template #listTpl let-key="key" let-steps="steps" let-inPath="inPath">
       <div
@@ -343,6 +484,9 @@ const UNIT_LABELS: Record<string, string> = { Minutes: 'dakika', Hours: 'saat', 
               [class.selected]="isSelected(key, i)"
               [class.invalid]="hasErrors(key, i)"
               (click)="select(key, i)"
+              [attr.data-node]="key + '#' + i"
+              [style.transform]="transformOf(key, i, step)"
+              [class.moved]="!!step.offsetX || !!step.offsetY"
               [attr.aria-label]="(info(step.type)?.label ?? step.type) + ' adımını düzenle'"
             >
               @if (step.type === branchType) {
@@ -351,7 +495,9 @@ const UNIT_LABELS: Record<string, string> = { Minutes: 'dakika', Hours: 'saat', 
                 <span class="handle" cdkDragHandle title="Sürükleyin" aria-hidden="true">⋮⋮</span>
               }
               <span class="title">{{ info(step.type)?.label ?? step.type }}</span>
-              @if (hasErrors(key, i)) {
+              @if (free()) {
+                <span class="grip" role="presentation" title="Düğümü taşı" (pointerdown)="startMove($event, key, i, step)" (click)="$event.stopPropagation()">✥</span>
+              } @else if (hasErrors(key, i)) {
                 <span class="badge" title="Bu adımda düzeltilmesi gereken yer var">! hata</span>
               } @else {
                 <span></span>
@@ -418,6 +564,90 @@ export class FlowCanvas {
   protected readonly selected = signal<Selection | null>(null);
   protected readonly insertTarget = signal<Selection | null>(null);
   protected readonly notice = signal<string | null>(null);
+
+  protected readonly minZoom = 0.5;
+  protected readonly maxZoom = 1.5;
+  protected readonly zoom = signal(readZoom());
+  protected readonly zoomPercent = computed(() => Math.round(this.zoom() * 100));
+
+  /** Free-move mode: nodes can be shifted away from their automatic place (visual only, saved with the flow). */
+  protected readonly free = signal(false);
+  protected readonly anyOffsets = computed(() => hasOffsets(this.actions()));
+  /** Position of the node being moved right now (committed on release, so the flow is not rebuilt on every pixel). */
+  private readonly live = signal<{ key: ListKey; index: number; x: number; y: number } | null>(null);
+
+  protected transformOf(key: ListKey, index: number, step: ActionDefinition): string | null {
+    const live = this.live();
+    const [x, y] = live && live.key === key && live.index === index ? [live.x, live.y] : [step.offsetX ?? 0, step.offsetY ?? 0];
+    return x === 0 && y === 0 ? null : `translate(${x}px, ${y}px)`;
+  }
+
+  protected startMove(event: PointerEvent, key: ListKey, index: number, step: ActionDefinition): void {
+    event.preventDefault();
+    event.stopPropagation();
+    const startX = event.clientX;
+    const startY = event.clientY;
+    const baseX = step.offsetX ?? 0;
+    const baseY = step.offsetY ?? 0;
+    const target = event.currentTarget as HTMLElement;
+    target.setPointerCapture(event.pointerId);
+
+    // Pointer distance is in screen pixels; the canvas is zoomed, so divide to move the node with the pointer.
+    const at = (e: PointerEvent) => ({
+      x: Math.round(baseX + (e.clientX - startX) / this.zoom()),
+      y: Math.round(baseY + (e.clientY - startY) / this.zoom()),
+    });
+    const move = (e: PointerEvent) => this.live.set({ key, index, ...at(e) });
+    const end = (e: PointerEvent) => {
+      target.removeEventListener('pointermove', move);
+      target.removeEventListener('pointerup', end);
+      target.removeEventListener('pointercancel', end);
+      const { x, y } = at(e);
+      this.live.set(null);
+      this.actionsChange.emit(offsetStep(this.actions(), key, index, x, y));
+    };
+    target.addEventListener('pointermove', move);
+    target.addEventListener('pointerup', end);
+    target.addEventListener('pointercancel', end);
+  }
+
+  protected resetLayout(): void {
+    this.actionsChange.emit(resetOffsets(this.actions()));
+  }
+
+  protected zoomBy(delta: number): void {
+    this.setZoom(this.zoom() + delta);
+  }
+
+  protected resetZoom(): void {
+    this.setZoom(1);
+  }
+
+  protected onWheel(event: WheelEvent): void {
+    if (event.ctrlKey) {
+      event.preventDefault();
+      this.zoomBy(event.deltaY < 0 ? 0.1 : -0.1);
+    }
+  }
+
+  private setZoom(value: number): void {
+    const clamped = Math.min(this.maxZoom, Math.max(this.minZoom, Math.round(value * 10) / 10));
+    this.zoom.set(clamped);
+    try {
+      localStorage.setItem(ZOOM_KEY, String(clamped));
+    } catch {
+      // Storage may be unavailable (private window); the zoom simply is not remembered.
+    }
+  }
+
+  /** Minimap click: select the step and bring its node into view. */
+  protected jumpTo(key: ListKey, index: number): void {
+    this.select(key, index);
+    if (typeof document === 'undefined') {
+      return;
+    }
+    document.querySelector(`app-flow-canvas [data-node="${key}#${index}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }
 
   /**
    * Lists a drag may enter, branch paths FIRST: paths sit inside the main list, and CDK takes the first connected
@@ -623,6 +853,17 @@ export class FlowCanvas {
   private emit(next: ActionDefinition[], select: Selection | null): void {
     this.actionsChange.emit(next);
     this.selected.set(select);
+  }
+}
+
+const ZOOM_KEY = 'ah.flow-zoom';
+
+function readZoom(): number {
+  try {
+    const value = Number(localStorage.getItem(ZOOM_KEY));
+    return value >= 0.5 && value <= 1.5 ? value : 1;
+  } catch {
+    return 1;
   }
 }
 
