@@ -4,6 +4,11 @@ Biçim: [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/). Sürümleme: S
 
 ## [Unreleased]
 
+### Eklendi – 2026-12-01 (görev yenileyicisi)
+- "Görev tamamlandı" tetikleyicisine **görev durumu (güncel)** alanı (`{{taskStatus}}`: Yapılacak / Devam ediyor / İncelemede / Tamamlandı / İptal edildi) eklendi; **öncelik** ve **başlık** da bekleme ya da onaydan sonra yeniden okunur (`TaskAutomationRefresher`). Örnek: "görev tamamlandı, 1 gün bekle, hâlâ Tamamlandı ise teşekkür e-postası gönder". Veritabanı değişmedi.
+- **Teklif için yenileyici yapılmadı (bilinçli):** Kabul edilmiş teklif bir daha değişemiyor (yalnızca gönderilmiş/reddedilmiş teklif revize edilebilir), tutarlar da sabit; yani yenilenecek bir değer yok.
+- Test: yeni entegrasyon testi (bekleme sırasında görev yeniden açılır, başlığı ve önceliği değişir; e-posta güncel değerleri yazar). Backend 828/828.
+
 ### Eklendi – 2026-11-30 (aday yenileyicisi)
 - "Yeni aday eklendi" tetikleyicisine **aday durumu (güncel)** alanı (`{{leadStatus}}`: Yeni / İletişime geçildi / Nitelikli / Müşteriye dönüştü / Kaybedildi) eklendi; **tahmini değer** ve **sorumlu** de bekleme ya da onaydan sonra CRM'den yeniden okunur (`LeadAutomationRefresher`). Örnek: "2 gün bekle, aday hâlâ Yeni ise görev aç". Aday silindiyse eski değerler kalır. Veritabanı değişmedi.
 - Test: yeni entegrasyon testi (bekle → bir aday arayı/değeri değişir → dal doğru yolu seçer, e-posta güncel değeri yazar). Backend 827/827.

@@ -146,6 +146,12 @@ internal static class AutomationCatalog
         new("Converted", "Müşteriye dönüştü"), new("Lost", "Kaybedildi"),
     ];
 
+    private static readonly IReadOnlyList<FieldOption> TaskStatuses =
+    [
+        new("Todo", "Yapılacak"), new("InProgress", "Devam ediyor"), new("Review", "İncelemede"),
+        new("Done", "Tamamlandı"), new("Cancelled", "İptal edildi"),
+    ];
+
     /// <summary>Available in every workflow (added by the engine).</summary>
     public static readonly IReadOnlyList<TriggerField> CommonFields =
     [
@@ -213,8 +219,9 @@ internal static class AutomationCatalog
             new("grandTotal", "KDV dahil tutar", FieldType.Number, Sample: "57600"),
             new("currency", "Para birimi", FieldType.Text, Sample: "TRY"),
         ]),
-        new(AutomationEventTypes.TaskCompleted, "Görev tamamlandı", "Bir görevin durumu \"Tamamlandı\" yapıldığında.",
+        new(AutomationEventTypes.TaskCompleted, "Görev tamamlandı", "Bir görevin durumu \"Tamamlandı\" yapıldığında. Görev durumu, öncelik ve başlık, bekleme ya da onaydan sonra güncel haliyle okunur (ör. görev yeniden açıldıysa).",
         [
+            new("taskStatus", "Görev durumu (güncel)", FieldType.Choice, TaskStatuses, Sample: "Done"),
             new("taskId", "Görev kimliği", FieldType.Text, Hidden: true),
             new("websiteId", "Site kimliği", FieldType.Text, Hidden: true),
             new("taskTitle", "Görev", FieldType.Text, Sample: "Ödeme altyapısı entegrasyonu"),

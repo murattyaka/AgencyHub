@@ -24,6 +24,8 @@ public static class WorkModule
         services.AddModuleDbContext<WorkModuleDbContext>(WorkModuleDbContext.Schema);
         services.AddOptions<WebClientOptions>().BindConfiguration(WebClientOptions.SectionName);
         services.AddScoped<WorkService>();
+        // Akış Stüdyosu: live task status, priority and title after waits and approvals.
+        services.AddScoped<AgencyHub.Modules.Automation.Contracts.IAutomationDataRefresher, TaskAutomationRefresher>();
         services.AddScoped<AgencyHub.Modules.Work.Contracts.IWorkItemWriter, WorkItemWriter>();
         services.AddScoped<AgencyHub.Modules.Work.Contracts.IWorkItemDirectory, WorkItemDirectory>();
         services.AddScoped<AgencyHub.Modules.Insights.Contracts.ISiteMetricsProvider, WorkMetrics>();

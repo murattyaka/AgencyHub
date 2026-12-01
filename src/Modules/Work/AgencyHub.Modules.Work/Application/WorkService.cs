@@ -497,6 +497,7 @@ internal sealed partial class WorkService
             ["projectName"] = task.ProjectName,
             ["websiteName"] = task.WebsiteName,
             ["websiteId"] = task.WebsiteId?.ToString(),
+            ["taskStatus"] = task.Status.ToString(),
         };
         var key = $"task-done:{task.Id}:{now.ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture)}";
         foreach (var publisher in _automation)

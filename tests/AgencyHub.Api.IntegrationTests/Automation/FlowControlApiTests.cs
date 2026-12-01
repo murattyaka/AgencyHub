@@ -190,6 +190,29 @@ public sealed class FlowControlApiTests : IDisposable
     }
 
     [Fact]
+    public async Task Task_flow_waits_then_reads_the_live_task_state()
+    {
+        using var owner = await _factory.CreateAgencyUserClientAsync();
+        var agencyId = owner.User.AgencyId;
+        var workflow = await CreateAndPublishAsync(owner.Http, "Görev takibi", new WorkflowDefinition(
+            new TriggerDefinition(TriggerKind.Event, AutomationEventTypes.TaskCompleted, null), null,
+            [Wait("1", "Days"), Email("Görev: {{taskTitle}}", "Durum: {{taskStatus}} · Öncelik: {{priority}}")]));
+
+        var id = await owner.Http.CreateAndReadIdAsync("/api/v1/tasks", TaskBody("Sunucu taşıma", "Low", "Todo"));
+        (await owner.Http.PutJsonAsync($"/api/v1/tasks/{id}", TaskBody("Sunucu taşıma", "Low", "Done"))).EnsureSuccessStatusCode();
+        await RunEngineAsync(agencyId);
+        Assert.Equal(RunStatus.Waiting, Assert.Single((await RunsAsync(owner.Http, workflow.Id)).Items).Status);
+
+        // During the wait the task is reopened, renamed and made urgent.
+        (await owner.Http.PutJsonAsync($"/api/v1/tasks/{id}", TaskBody("Sunucu taşıma (tekrar)", "Urgent", "InProgress"))).EnsureSuccessStatusCode();
+        await MoveResumeIntoThePastAsync(agencyId, workflow.Id);
+        await RunEngineAsync(agencyId);
+
+        var mail = Assert.Single(_mail.Sent, m => m.Subject == "Görev: Sunucu taşıma (tekrar)");
+        Assert.Contains("Durum: Devam ediyor · Öncelik: Acil", mail.TextBody, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Approval_pauses_the_run_until_the_selected_member_decides()
     {
         using var owner = await _factory.CreateAgencyUserClientAsync();
@@ -366,6 +389,12 @@ public sealed class FlowControlApiTests : IDisposable
     // ---- Helpers ----------------------------------------------------------------------------------
 
     private static TriggerDefinition Manual() => new(TriggerKind.Manual, null, null);
+
+    private static object TaskBody(string title, string priority, string status) => new
+    {
+        title, description = (string?)null, type = "Task", status, priority, assigneeUserId = (Guid?)null, dueDate = (DateOnly?)null,
+        projectId = (Guid?)null, websiteId = (Guid?)null, estimatedHours = (decimal?)null, cost = (decimal?)null,
+    };
 
     private static ActionDefinition Wait(string amount, string unit) =>
         new(AutomationCatalog.WaitAction, new Dictionary<string, string?> { ["amount"] = amount, ["unit"] = unit });
