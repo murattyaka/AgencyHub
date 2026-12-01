@@ -156,14 +156,14 @@ Bu dosyada yalnızca **doğrulanmış** durum yer alır. "Tamamlandı" ifadesi; 
 73. Gelen webhook IP sınırı `RemoteIpAddress`'e göre; reverse proxy arkasında `ForwardedHeaders` yapılandırılmazsa tüm istekler tek IP sayılır (teknik borç 59 ile aynı konu).
 74. Onay e-postası başarısız olursa yeniden denenmez (istek "Onaylarım"da yine görünür); menüde bekleyen onay sayısı rozeti yok (API `pending-count` hazır).
 75. Özel alan değerleri kayıt silinince temizlenmez (yetim `FieldValues` satırı); özel alanla liste filtreleme/sıralama yok.
-76. Herkese açık formlarda CAPTCHA yok (bal küpü + sınırlar var); iframe ile gömme güvenlik gereği kapalı.
+76. Herkese açık formlarda Google reCAPTCHA v2 (ADR-052) platform anahtarları tanımlıysa devrede (user-secrets; **anahtar tanımlanana kadar CAPTCHA istenmez**, gerçek anahtarla canlı denenmedi). iframe ile gömme yalnızca `/f/*` için açık (`web.config` ayrı `location`; IIS'te canlı doğrulanmadı), panel sayfaları `DENY`. Dosya yükleme sunucu diskinde (virüs taraması yok; DOCX/XLSX içeriği denetlenmez).
 77. Kayıtlı görünümler yalnızca Görevler sayfasında; API Müşteriler ve Adaylar için de hazır.
 78. Özel alan değerleri akış olayına olay anında yazılır; bekleme/onaydan sonra yeniden okunmaz.
 79. Tuvalde dal düğümü sürüklenmez (iç içe CDK sürüklemesi sınırı); ↑/↓ ile taşınır. Serbest konum, yakınlaştırma ve mini harita yok.
 80. Tuval sürükle-bırak testleri sentetik fare olaylarıyla yapıldı; otomatik (e2e) tuval testi yok.
 81. **Ayarlar bilerek sınırlı:** tarih/sayı biçimi, haftanın ilk günü, logo, JWT/hız sınırı/e-posta/Worker aralıkları ve hatırlatma kademeleri parametrik değil (ADR-048'de gerekçeli).
 83. **Saat dilimi (ADR-049) kısmen:** e-Fatura (yasal, Türkiye), izleme bildirimlerindeki "TSİ", `FinanceService`/`SalesService` içindeki "bugün" varsayımı ve sayfalardaki Angular `| date` boruları (tarayıcı dilimi) Türkiye/tarayıcı davranışında; web ve otomasyonlar ajansın dilimini kullanır, yani Türkiye dışı bir ajansta API'nin varsayılan iş günü ile ekranlar arasında kenar saatlerde fark olabilir. Dilim değişince yeniden planlama en geç ~5 dakika sürer; bekleyen "Bekle" adımları yeniden hesaplanmaz.
-82. Ayar arayüzünde gösterilen varsayılan kod varsayılanıdır; operatör appsettings'te farklı değer verdiyse yalnızca ayar hiç girilmemişken uygulanır. Ayar değişikliği için denetim günlüğü yok (yalnızca son güncelleyen). Platform yöneticisi listesi yapılandırma dosyasıdır; production'da boş (platform sekmesi kapalı).
+82. Ayar arayüzünde gösterilen varsayılan kod varsayılanıdır; operatör appsettings'te farklı değer verdiyse yalnızca ayar hiç girilmemişken uygulanır. Ayar değişiklikleri ve logo için denetim günlüğü var (ADR-052, Ayarlar › Değişiklik geçmişi); platform ayarı değişiklikleri günlüğe yazılmaz. Platform yöneticisi listesi yapılandırma dosyasıdır; production'da boş (platform sekmesi kapalı).
 70. Görev tamamlandı olayı yalnızca `PUT /tasks/{id}` ile durum değişince yayınlanır; başka yoldan kapanan görevler (ör. ileride toplu işlem) tetiklemez.
 48. Worker loglarında EF uyarısı: `Take` sıralamasız kullanılıyor (Traffic veya Domains zamanlayıcısı) – incelenmedi.
 
@@ -189,7 +189,7 @@ Bu dosyada yalnızca **doğrulanmış** durum yer alır. "Tamamlandı" ifadesi; 
 
 ## Sonraki öncelikler
 1. Push ve CI'nin ilk koşusu (commit 248bd97 yerelde hazır)
-1a. Akış Stüdyosu yol haritası tamam (1–4). Kalanlar: 2b, 3b ve 4b (CAPTCHA kararı, formda dosya yükleme, iframe gömme; görev panosunda seçilen özel alan kartlarda gösteriliyor). Görünümler Görevler/Müşteriler/Adaylar'da, giden webhook yeniden denemesi ve müşteri, proje ve görev listesinde özel alanla filtreleme tamam (canlı tarayıcıda denenmedi). Testler: backend 828/828, web 132/132 (aday ve görev yenileyicileri de tamam, canlı denenmedi) (akış dışa/içe aktarma, sürüm farkı, eylem sonucunu sonraki adımda kullanma, tuvalde yakınlaştırma + harita + serbest düğüm konumu da tamam, son ikisi canlı denendi; proje özel alan filtresi/sütunu canlı denendi).
+1a. Akış Stüdyosu yol haritası tamam (1–4). Kalanlar: 2b, 3b ve 4b (CAPTCHA kararı, formda dosya yükleme, iframe gömme; görev panosunda seçilen özel alan kartlarda gösteriliyor). Görünümler Görevler/Müşteriler/Adaylar'da, giden webhook yeniden denemesi ve müşteri, proje ve görev listesinde özel alanla filtreleme tamam (canlı tarayıcıda denenmedi). Testler: backend 859/859, web 136/136 (reCAPTCHA, iframe gömme, form dosya yükleme, logo ve ayar geçmişi de tamam; canlı: gömülü görünüm, dosya yükleme/gönderme, logo, geçmiş, form silme) (aday ve görev yenileyicileri de tamam, canlı denenmedi) (akış dışa/içe aktarma, sürüm farkı, eylem sonucunu sonraki adımda kullanma, tuvalde yakınlaştırma + harita + serbest düğüm konumu da tamam, son ikisi canlı denendi; proje özel alan filtresi/sütunu canlı denendi).
 1b. F5 gerçek entegratör adaptörü (entegratör seçimi + test hesabı, P-16) · production SMTP (P-11; müşteri hatırlatmaları ve özet için gerekli)
 2. Anahtarların tanımlanıp Claude / Google / Clarity / PSI / Teams-Telegram'ın canlı doğrulanması
 3. Teknik borç 20, 22, 38, 40 (dağıtık kilit, uptime özet tabloları, zamanlayıcı ölçeği, rapor önbelleği)

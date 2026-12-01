@@ -225,6 +225,9 @@ Akış Stüdyosu (ADR-044). Diğer modüllere FK yok; WorkflowVersions ve Runs �
 |---|---|
 | `AgencySettings` (tenant) | Key(60), Value(200) (metin: sayı, seçenek ya da #RRGGBB), UpdatedAtUtc, UpdatedBy · **unique (AgencyId, Key)** · satır yok = varsayılan geçerli; "Varsayılana dön" satırı siler |
 | `PlatformSettings` (**global**, AgencyId yok) | Key(60) **unique**, DefaultValue(200), MinValue, MaxValue, UpdatedAtUtc, UpdatedBy · yalnızca platform yöneticisi yazar |
+| `SettingAudit` (tenant, **migration `AddSettingAudit`, 2026-12-01, ADR-052**) | Key(60), OldValue(200) null, NewValue(200) null (null = varsayılan), ChangedAtUtc, ChangedBy · index (AgencyId, ChangedAtUtc) · yalnızca eklenir; değerler kısa parametrelerdir (sır yok); logo değişimi `appearance.logo` anahtarıyla ("var"/"yüklendi") |
+
+**Dosyalar (ADR-052):** form ekleri ve logo veritabanında değil **sunucu diskinde** tutulur: `{Storage:RootPath}/{agencyId}/{pending\|forms\|logo}/{guid}.bin` + `.json` (ad, tür, boyut). Form yanıtı `DataJson` içinde dosya sorusunun değeri `"{guid32}\|{dosya adı}"`. Başvuru, saklama süresi dolunca ya da form silinince dosyası da silinir; gönderilmeyen yüklemeler (`pending`) 24 saat sonra silinir. Yedekleme veritabanıyla **birlikte** alınmalıdır.
 
 ## Şema: `custom` (migration `InitialCustomization`, 2026-11-22, ADR-046) ✅
 Diğer modüllere FK yok (kayıt varlığı sözleşmeyle kontrol edilir). Hepsi tenant'lı.

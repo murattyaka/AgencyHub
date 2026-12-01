@@ -1,10 +1,12 @@
 using System.Globalization;
+using AgencyHub.Infrastructure.Files;
 using AgencyHub.Modules.Identity.Contracts;
 using AgencyHub.Modules.Settings.Contracts;
 using AgencyHub.Modules.Settings.Domain;
 using AgencyHub.Modules.Settings.Infrastructure;
 using AgencyHub.SharedKernel.Errors;
 using AgencyHub.SharedKernel.Security;
+using AgencyHub.SharedKernel.Tenancy;
 using FluentValidation;
 using FluentValidation.Results;
 using Microsoft.EntityFrameworkCore;
@@ -149,9 +151,28 @@ internal sealed record PlatformChange(string Key, string? DefaultValue, int? Min
 
 internal sealed record UpdatePlatformRequest(IReadOnlyList<PlatformChange>? Items);
 
+/// <param name="Key">Setting key.</param>
+/// <param name="Label">Turkish name of the setting.</param>
+/// <param name="OldValue">The agency's own value before (null = default).</param>
+/// <param name="NewValue">The agency's own value after (null = back to the default).</param>
+/// <param name="ChangedAtUtc">When.</param>
+/// <param name="ChangedBy">Display name of the member (null for system changes).</param>
+internal sealed record SettingAuditItem(string Key, string Label, string? OldValue, string? NewValue, DateTimeOffset ChangedAtUtc, string? ChangedBy);
+
 /// <summary>Ayarlar (ADR-048): an agency's Owner/Admin edits its own values; the platform administrator edits defaults and bounds.</summary>
 internal sealed class SettingsService
 {
+    /// <summary>Entries shown in the change history.</summary>
+    public const int AuditLimit = 100;
+
+    /// <summary>Largest logo file.</summary>
+    public const int MaxLogoBytes = 512 * 1024;
+
+    /// <summary>Audit key of logo changes (the logo is a file, not a parametric setting).</summary>
+    public const string LogoKey = "appearance.logo";
+
+    private readonly IFileStore _files;
+    private readonly ITenantContext _tenant;
     private readonly SettingsModuleDbContext _db;
     private readonly SettingsResolver _resolver;
     private readonly ICurrentUser _currentUser;
@@ -165,8 +186,12 @@ internal sealed class SettingsService
         ICurrentUser currentUser,
         IAgencyMemberDirectory members,
         IOptions<PlatformOptions> platform,
-        TimeProvider timeProvider)
+        TimeProvider timeProvider,
+        IFileStore files,
+        ITenantContext tenant)
     {
+        _files = files;
+        _tenant = tenant;
         _db = db;
         _resolver = resolver;
         _currentUser = currentUser;
@@ -226,6 +251,11 @@ internal sealed class SettingsService
         foreach (var (key, value) in changes)
         {
             existing.TryGetValue(key, out var row);
+            if (!string.Equals(row?.Value, value, StringComparison.Ordinal))
+            {
+                _db.Audit.Add(new SettingAuditEntry(key, row?.Value, value, now, _currentUser.UserId));
+            }
+
             if (value is null)
             {
                 if (row is not null)
@@ -253,6 +283,64 @@ internal sealed class SettingsService
         }
 
         return await GetAsync(ct);
+    }
+
+    /// <summary>Stores the agency logo (PNG or JPEG, at most 512 KB). The type comes from the file's content; SVG is refused.</summary>
+    public async Task SaveLogoAsync(Stream content, string? fileName, CancellationToken ct)
+    {
+        var name = FileSniffer.CleanName(fileName);
+        using var whole = new MemoryStream();
+        await content.CopyToAsync(whole, ct);
+        if (whole.Length is 0 or > MaxLogoBytes)
+        {
+            throw new ValidationException([new ValidationFailure("logo", $"Logo en fazla {MaxLogoBytes / 1024} KB olabilir.")]);
+        }
+
+        var header = whole.GetBuffer().AsSpan(0, (int)Math.Min(whole.Length, FileSniffer.HeaderLength));
+        if (FileSniffer.Detect(header, name) is not { } kind || !FileSniffer.IsImage(kind))
+        {
+            throw new ValidationException([new ValidationFailure("logo", "Logo PNG ya da JPG olmalı.")]);
+        }
+
+        whole.Position = 0;
+        var agencyId = _tenant.AgencyId ?? throw new InvalidOperationException("No tenant.");
+        var had = await _files.InfoAsync(agencyId, FileAreas.Logo, FileAreas.LogoId, ct) is not null;
+        await _files.SaveAsync(agencyId, FileAreas.Logo, FileAreas.LogoId, whole, new StoredFileInfo(name, FileSniffer.ContentType(kind), whole.Length), ct);
+        _db.Audit.Add(new SettingAuditEntry(LogoKey, had ? "var" : null, "yüklendi", _timeProvider.GetUtcNow(), _currentUser.UserId));
+        await _db.SaveChangesAsync(ct);
+    }
+
+    public async Task DeleteLogoAsync(CancellationToken ct)
+    {
+        var agencyId = _tenant.AgencyId ?? throw new InvalidOperationException("No tenant.");
+        if (await _files.InfoAsync(agencyId, FileAreas.Logo, FileAreas.LogoId, ct) is null)
+        {
+            return;
+        }
+
+        _files.Delete(agencyId, FileAreas.Logo, FileAreas.LogoId);
+        _db.Audit.Add(new SettingAuditEntry(LogoKey, "var", null, _timeProvider.GetUtcNow(), _currentUser.UserId));
+        await _db.SaveChangesAsync(ct);
+    }
+
+    /// <summary>The logo, or null when the agency has none. The caller disposes the stream.</summary>
+    public async Task<(Stream Content, StoredFileInfo Info)?> OpenLogoAsync(CancellationToken ct) =>
+        await _files.OpenAsync(_tenant.AgencyId ?? throw new InvalidOperationException("No tenant."), FileAreas.Logo, FileAreas.LogoId, ct);
+
+    /// <summary>The most recent changes of this agency's settings (newest first), with the person's name and the setting's label.</summary>
+    public async Task<IReadOnlyList<SettingAuditItem>> AuditAsync(CancellationToken ct)
+    {
+        var rows = await _db.Audit.AsNoTracking().OrderByDescending(a => a.ChangedAtUtc).ThenBy(a => a.Id).Take(AuditLimit).ToListAsync(ct);
+        var names = (await _members.GetActiveMembersAsync(ct)).ToDictionary(m => m.UserId, m => m.DisplayName);
+        var labels = SettingsCatalog.All.ToDictionary(d => d.Key, d => d.Label);
+        labels[LogoKey] = "Logo";
+        return rows.Select(r => new SettingAuditItem(
+            r.Key,
+            labels.GetValueOrDefault(r.Key, r.Key),
+            r.OldValue,
+            r.NewValue,
+            r.ChangedAtUtc,
+            r.ChangedBy is { } id ? names.GetValueOrDefault(id, "Eski üye") : null)).ToList();
     }
 
     public async Task<WhoAmIResponse> WhoAmIAsync(CancellationToken ct) => new(await IsPlatformAdminAsync(ct));

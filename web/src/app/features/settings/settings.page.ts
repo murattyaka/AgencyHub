@@ -10,9 +10,11 @@ import { SettingGroup, SettingItem, SettingsApi, changedSettings, settingHint } 
 import { AppearanceService } from '../../core/theme/appearance.service';
 import { Notifier } from '../../shared/notifier.service';
 import { AgencySettingsPage } from '../agency/agency-settings.page';
+import { AgencyLogo } from './agency-logo';
 import { PlatformSettings } from './platform-settings';
+import { SettingsHistory } from './settings-history';
 
-type Section = 'settings' | 'agency' | 'platform';
+type Section = 'settings' | 'agency' | 'history' | 'platform';
 
 /**
  * Ayarlar (ADR-048): every parameter an agency can change without code, grouped by topic; the agency's own name
@@ -20,7 +22,7 @@ type Section = 'settings' | 'agency' | 'platform';
  */
 @Component({
   selector: 'app-settings-page',
-  imports: [MatButtonModule, MatButtonToggleModule, MatFormFieldModule, MatInputModule, MatSelectModule, RouterLink, AgencySettingsPage, PlatformSettings],
+  imports: [MatButtonModule, MatButtonToggleModule, MatFormFieldModule, MatInputModule, MatSelectModule, RouterLink, AgencySettingsPage, PlatformSettings, AgencyLogo, SettingsHistory],
   styles: `
     .group {
       margin-bottom: 16px;
@@ -106,6 +108,7 @@ type Section = 'settings' | 'agency' | 'platform';
         <mat-button-toggle-group [value]="section()" (change)="openSection($event.value)" hideSingleSelectionIndicator aria-label="Bölüm">
           <mat-button-toggle value="settings">Parametreler</mat-button-toggle>
           <mat-button-toggle value="agency">Ajans bilgileri</mat-button-toggle>
+          <mat-button-toggle value="history">Değişiklik geçmişi</mat-button-toggle>
           @if (isPlatformAdmin()) {
             <mat-button-toggle value="platform">Platform</mat-button-toggle>
           }
@@ -119,7 +122,11 @@ type Section = 'settings' | 'agency' | 'platform';
         @case ('platform') {
           <app-platform-settings />
         }
+        @case ('history') {
+          <app-settings-history />
+        }
         @default {
+          <app-agency-logo />
           @for (g of groups(); track g.id) {
             <div class="panel group">
               <h2>{{ g.label }}</h2>

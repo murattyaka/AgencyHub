@@ -25,6 +25,9 @@ public static class CustomFieldTypes
 
     /// <summary>Form fields only.</summary>
     public const string Phone = "Phone";
+
+    /// <summary>Form fields only: one uploaded file (PDF, PNG, JPG, DOCX or XLSX).</summary>
+    public const string File = "File";
 }
 
 /// <param name="Key">Stable key (letters and digits; never changes when the label is renamed).</param>

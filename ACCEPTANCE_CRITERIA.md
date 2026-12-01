@@ -203,6 +203,15 @@
 | AC-ST-8 | Finans otomasyonunun günlük saati ve uyarı günleri ajans ayarından okunur | ✅ (kod; mevcut Finans otomasyon testleri varsayılanla geçiyor) · ⚠️ ayarlanmış saatle canlı/entegrasyon testi yok | FinanceAutomation / zamanlayıcı |
 | AC-ST-9 | Akış olayı ve çalışma geçmişi saklama süreleri platform ayarından okunur | ✅ (kod) · ⚠️ temizlik ayarlı süreyle test edilmedi | AutomationScheduler.CleanupAsync |
 
+## Form güvenliği, dosyalar ve ayar geçmişi (2026-12-01, ADR-052)
+| ID | Kriter | Durum | Kanıt |
+|---|---|---|---|
+| AC-FM-1 | Platformda reCAPTCHA anahtarları varsa herkese açık form CAPTCHA ister; eksik/yanlış yanıt reddedilir, servis yoksa 503; ajans Ayarlar'dan kapatabilir; anahtar yoksa istenmez | ✅ (sahte doğrulayıcıyla) · ⚠️ gerçek Google anahtarıyla canlı denenmedi (anahtarı kullanıcı tanımlayacak) | PublicFormCaptchaTests, RecaptchaVerifierTests |
+| AC-FM-2 | Form `/f/<token>?embed=1` ile iframe içinde sade görünür ve yüksekliğini üst sayfaya bildirir; editör iframe ve düğme kodunu verir | ✅ (sade görünüm canlı, kod testli) · ⚠️ IIS `web.config` başlıkları canlı denenmedi | customization-api.spec; canlı (embed) |
+| AC-FM-3 | Formda "Dosya" sorusu: ziyaretçi PDF/resim/Word/Excel yükler (≤ 5 MB), tür içerikten doğrulanır, HTML/yalan söyleyen ad reddedilir, başvuruya eklenir, yönetici indirir, başka ajans göremez, form silinince dosya da silinir | ✅ | FormFilesAndLogoTests, FileSnifferTests; canlı (yükleme, gönderme, yönetici listesinde indirme düğmesi, silme) · ⚠️ indirme düğmesinin dosya kaydı canlıda tıklanmadı |
+| AC-FM-4 | Ajans logosu (PNG/JPG ≤ 512 KB, SVG yok) yalnızca yönetici tarafından yüklenir ve herkese açık form sayfasında görünür; ajanslar arası sızmaz | ✅ | FormFilesAndLogoTests; canlı |
+| AC-FM-5 | Ayar ve logo değişiklikleri geçmişte kim/ne zaman/eski→yeni olarak görünür (yalnızca yönetici, yalnız kendi ajansı); değişmeyen değer yazılmaz | ✅ | FormFilesAndLogoTests (Setting_and_logo_changes…), settings-api.spec; canlı |
+
 ## Saat dilimi (2026-11-24, ADR-049)
 | ID | Kriter | Durum | Kanıt |
 |---|---|---|---|

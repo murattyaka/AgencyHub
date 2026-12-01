@@ -1,3 +1,4 @@
+using AgencyHub.Infrastructure.Files;
 using AgencyHub.Infrastructure.Persistence;
 using AgencyHub.Modules.Customization.Application;
 using AgencyHub.Modules.Customization.Contracts;
@@ -30,6 +31,8 @@ public static class CustomizationModule
         services.AddScoped<CustomFieldService>();
         services.AddScoped<FormService>();
         services.AddScoped<PublicFormService>();
+        services.AddOptions<CaptchaOptions>().BindConfiguration(CaptchaOptions.SectionName);
+        services.AddScoped<ICaptchaVerifier, RecaptchaVerifier>();
         services.AddScoped<SavedViewService>();
         services.AddValidatorsFromAssemblyContaining<FormService>(includeInternalTypes: true);
         return services;
@@ -72,6 +75,7 @@ public static class CustomizationModule
         forms.MapPost("/{id:guid}/rotate-link", (Guid id, FormService s, CancellationToken ct) => s.RotateLinkAsync(id, ct)).WithName("RotateFormLink");
         forms.MapDelete("/{id:guid}", DeleteFormAsync).WithName("DeleteForm");
         forms.MapGet("/{id:guid}/submissions", SubmissionsAsync).WithName("ListFormSubmissions");
+        forms.MapGet("/{id:guid}/submissions/{submissionId:guid}/files/{fileId:guid}", DownloadSubmissionFileAsync).WithName("DownloadFormSubmissionFile");
 
         var views = endpoints.MapGroup("/api/v1/saved-views").WithTags("Customization").RequireAuthorization(AuthorizationPolicies.AgencyMember);
         views.MapGet("/", ([AsParameters] SavedViewQuery q, SavedViewService s, CancellationToken ct) => s.ListAsync(q, ct)).WithName("ListSavedViews");
@@ -82,7 +86,72 @@ public static class CustomizationModule
         var publicForms = endpoints.MapGroup("/api/v1/public/forms").WithTags("Forms").AllowAnonymous().RequireRateLimiting(PublicFormRateLimitPolicy);
         publicForms.MapGet("/{token}", GetPublicFormAsync).WithName("GetPublicForm");
         publicForms.MapPost("/{token}", SubmitPublicFormAsync).WithName("SubmitPublicForm").DisableAntiforgery();
+        publicForms.MapPost("/{token}/files", UploadPublicFileAsync).WithName("UploadPublicFormFile").DisableAntiforgery();
+        publicForms.MapGet("/{token}/logo", GetPublicLogoAsync).WithName("GetPublicFormLogo");
         return endpoints;
+    }
+
+    /// <summary>An attachment of a stored answer. Always a download (never rendered in the panel's origin).</summary>
+    private static async Task<IResult> DownloadSubmissionFileAsync(Guid id, Guid submissionId, Guid fileId, FormService s, CancellationToken ct)
+    {
+        if (await s.OpenFileAsync(id, submissionId, fileId, ct) is not { } file)
+        {
+            return TypedResults.NotFound();
+        }
+
+        return TypedResults.File(file.Content, file.Info.ContentType, file.Info.Name, enableRangeProcessing: false);
+    }
+
+    private static async Task<IResult> UploadPublicFileAsync(string token, HttpRequest request, PublicFormService s, CancellationToken ct)
+    {
+        // Room for the multipart envelope around a 5 MB file; anything bigger is cut off while reading.
+        const long envelope = 64 * 1024;
+        if (request.ContentLength > PublicFormService.MaxFileBytes + envelope || !request.HasFormContentType)
+        {
+            return TypedResults.StatusCode(request.HasFormContentType ? StatusCodes.Status413PayloadTooLarge : StatusCodes.Status415UnsupportedMediaType);
+        }
+
+        if (request.HttpContext.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } limit)
+        {
+            limit.MaxRequestBodySize = PublicFormService.MaxFileBytes + envelope;
+        }
+
+        IFormFile? file;
+        try
+        {
+            var files = (await request.ReadFormAsync(ct)).Files;
+            file = files.Count > 0 ? files[0] : null;
+        }
+        catch (Exception ex) when (ex is InvalidDataException or Microsoft.AspNetCore.Http.BadHttpRequestException)
+        {
+            return TypedResults.Problem("The upload could not be read.", statusCode: StatusCodes.Status400BadRequest);
+        }
+
+        if (file is null || file.Length is 0 or > PublicFormService.MaxFileBytes)
+        {
+            return TypedResults.Problem("Dosya boş ya da 5 MB'tan büyük.", statusCode: StatusCodes.Status400BadRequest);
+        }
+
+        await using var stream = file.OpenReadStream();
+        var (status, result) = await s.UploadAsync(token, stream, file.FileName, ct);
+        return status switch
+        {
+            PublicUploadStatus.Accepted => TypedResults.Ok(result),
+            PublicUploadStatus.TooMany => TypedResults.Problem("Şu anda çok fazla dosya yükleniyor; lütfen biraz sonra tekrar deneyin.", statusCode: StatusCodes.Status429TooManyRequests),
+            PublicUploadStatus.Invalid => TypedResults.Problem("Yalnızca PDF, PNG, JPG, DOCX ve XLSX dosyaları kabul edilir (en fazla 5 MB).", statusCode: StatusCodes.Status400BadRequest),
+            _ => TypedResults.NotFound(),
+        };
+    }
+
+    private static async Task<IResult> GetPublicLogoAsync(string token, PublicFormService s, HttpContext http, CancellationToken ct)
+    {
+        if (await s.LogoAsync(token, ct) is not { } logo)
+        {
+            return TypedResults.NotFound();
+        }
+
+        http.Response.Headers.CacheControl = "public, max-age=300";
+        return TypedResults.File(logo.Content, logo.Info.ContentType);
     }
 
     private static async Task<Created<FieldDefinitionResponse>> CreateFieldAsync(FieldDefinitionRequest r, CustomFieldService s, CancellationToken ct)
@@ -155,6 +224,8 @@ public static class CustomizationModule
         {
             PublicSubmitStatus.Accepted => TypedResults.Ok(new PublicSubmitResponse(message!)),
             PublicSubmitStatus.TooMany => TypedResults.Problem("Bu form şu anda çok fazla başvuru alıyor; lütfen biraz sonra tekrar deneyin.", statusCode: StatusCodes.Status429TooManyRequests),
+            PublicSubmitStatus.CaptchaFailed => TypedResults.Problem("Lütfen \"Ben robot değilim\" doğrulamasını tamamlayın.", statusCode: StatusCodes.Status400BadRequest),
+            PublicSubmitStatus.CaptchaUnavailable => TypedResults.Problem("Doğrulama servisine şu anda ulaşılamıyor; lütfen biraz sonra tekrar deneyin.", statusCode: StatusCodes.Status503ServiceUnavailable),
             _ => TypedResults.NotFound(),
         };
     }

@@ -50,6 +50,14 @@ public static class DependencyInjection
         return services;
     }
 
+    /// <summary>Server-disk storage for uploaded files (form attachments, agency logo). API host only.</summary>
+    public static IServiceCollection AddFileStorage(this IServiceCollection services)
+    {
+        services.AddOptions<Files.FileStorageOptions>().BindConfiguration(Files.FileStorageOptions.SectionName);
+        services.TryAddSingleton<Files.IFileStore, Files.DiskFileStore>();
+        return services;
+    }
+
     /// <summary>Claude access for the AI advisor. Without Ai:AnthropicApiKey the generator reports "not configured".</summary>
     public static IServiceCollection AddAi(this IServiceCollection services)
     {

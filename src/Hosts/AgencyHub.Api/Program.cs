@@ -74,6 +74,7 @@ try
     builder.Services.AddPersistenceCore();
     builder.Services.AddApiRateLimiting();
     builder.Services.AddEmail(); // invitation e-mails
+    builder.Services.AddFileStorage(); // form attachments and the agency logo (server disk)
 
     // Data Protection encrypts TOTP secrets, MFA challenges and (later) integration tokens. API and Worker share
     // one key ring: same application name and, in production, the same key directory (DEPLOYMENT_GUIDE §3).

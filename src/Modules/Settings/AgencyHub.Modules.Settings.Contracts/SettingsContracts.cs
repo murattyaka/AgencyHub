@@ -20,6 +20,7 @@ public static class SettingKeys
     public const string AutomationMaxRunsPerHour = "automation.maxRunsPerHour";
     public const string FormMaxSubmissionsPerHour = "forms.maxSubmissionsPerHour";
     public const string FormSubmissionRetentionDays = "forms.submissionRetentionDays";
+    public const string FormCaptcha = "forms.captcha";
 
     // Bölge
     public const string TimeZone = "region.timeZone";

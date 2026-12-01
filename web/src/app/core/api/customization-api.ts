@@ -5,7 +5,7 @@ import { PagedResult } from './api-models';
 
 export type CustomEntityType = 'Client' | 'Project' | 'Task';
 export type CustomFieldType = 'Text' | 'LongText' | 'Number' | 'Date' | 'Choice' | 'Checkbox';
-export type FormFieldType = CustomFieldType | 'Email' | 'Phone';
+export type FormFieldType = CustomFieldType | 'Email' | 'Phone' | 'File';
 export type SavedViewPage = 'tasks' | 'clients' | 'leads';
 
 export interface CustomFieldDefinition {
@@ -73,7 +73,8 @@ export interface FormDetail extends FormInput {
 export interface Submission {
   id: string;
   submittedAtUtc: string;
-  answers: { label: string; value: string }[];
+  /** A file answer has fileId: the admin can download it. */
+  answers: { label: string; value: string; fileId?: string | null }[];
   leadId: string | null;
 }
 
@@ -90,6 +91,10 @@ export interface PublicForm {
   name: string;
   description: string | null;
   fields: PublicFormField[];
+  /** Set when visitors must solve a Google reCAPTCHA before sending. */
+  captchaSiteKey?: string | null;
+  /** The agency has a logo: show it from publicLogoUrl(token). */
+  hasLogo?: boolean;
 }
 
 export interface SavedView<T = Record<string, unknown>> {
@@ -170,6 +175,16 @@ export class FormsApi {
   submissions(id: string, page = 1, pageSize = 20): Observable<PagedResult<Submission>> {
     return this.http.get<PagedResult<Submission>>(`${this.base}/${id}/submissions`, { params: { page, pageSize } });
   }
+
+  /** An attachment as a blob (the request carries the sign-in cookie; a plain link could not). */
+  downloadFile(formId: string, submissionId: string, fileId: string): Observable<Blob> {
+    return this.http.get(`${this.base}/${formId}/submissions/${submissionId}/files/${fileId}`, { responseType: 'blob' });
+  }
+}
+
+/** Public address of the agency logo shown on a form page. */
+export function publicLogoUrl(token: string): string {
+  return `/api/v1/public/forms/${encodeURIComponent(token)}/logo`;
 }
 
 /** Anonymous: the public form page. */
@@ -181,10 +196,21 @@ export class PublicFormsApi {
     return this.http.get<PublicForm>(`/api/v1/public/forms/${encodeURIComponent(token)}`);
   }
 
-  submit(token: string, values: Record<string, string | boolean | null>, hp: string): Observable<{ message: string }> {
-    return this.http.post<{ message: string }>(`/api/v1/public/forms/${encodeURIComponent(token)}`, { values, hp });
+  submit(token: string, values: Record<string, string | boolean | null>, hp: string, captchaToken: string | null = null): Observable<{ message: string }> {
+    return this.http.post<{ message: string }>(`/api/v1/public/forms/${encodeURIComponent(token)}`, { values, hp, captchaToken });
+  }
+
+  /** One attachment for a "File" question; returns the id to send as the answer. */
+  upload(token: string, file: File): Observable<{ fileId: string; name: string }> {
+    const body = new FormData();
+    body.append('file', file, file.name);
+    return this.http.post<{ fileId: string; name: string }>(`/api/v1/public/forms/${encodeURIComponent(token)}/files`, body);
   }
 }
+
+/** Files the form accepts (checked again by the server from the content). */
+export const UPLOAD_ACCEPT = '.pdf,.png,.jpg,.jpeg,.docx,.xlsx';
+export const UPLOAD_MAX_BYTES = 5 * 1024 * 1024;
 
 @Injectable({ providedIn: 'root' })
 export class SavedViewsApi {
@@ -221,10 +247,11 @@ export const fieldTypeLabels: Record<FormFieldType, string> = {
   Checkbox: 'Onay kutusu (evet/hayır)',
   Email: 'E-posta',
   Phone: 'Telefon',
+  File: 'Dosya yükleme (PDF, resim, Word, Excel)',
 };
 
 export const CUSTOM_FIELD_TYPES: CustomFieldType[] = ['Text', 'LongText', 'Number', 'Date', 'Choice', 'Checkbox'];
-export const FORM_FIELD_TYPES: FormFieldType[] = ['Text', 'Email', 'Phone', 'LongText', 'Number', 'Date', 'Choice', 'Checkbox'];
+export const FORM_FIELD_TYPES: FormFieldType[] = ['Text', 'Email', 'Phone', 'LongText', 'Number', 'Date', 'Choice', 'Checkbox', 'File'];
 
 const FOLD: Record<string, string> = { ç: 'c', ğ: 'g', ı: 'i', i: 'i', ö: 'o', ş: 's', ü: 'u', â: 'a', î: 'i', û: 'u' };
 
@@ -288,10 +315,26 @@ export function publicFormUrl(origin: string, token: string): string {
   return `${origin}/f/${token}`;
 }
 
+/** Public link in embed mode: the form without page chrome, sized by its content (ADR-052). */
+export function embedUrl(origin: string, token: string): string {
+  return `${publicFormUrl(origin, token)}?embed=1`;
+}
+
 /**
- * Button snippet for a website. Not an iframe: the app forbids framing (X-Frame-Options: DENY, clickjacking
- * protection); allowing it for forms would be a separate security decision.
+ * iframe snippet for a website. Only the public form page (/f/…) may be framed; the rest of the app keeps
+ * X-Frame-Options: DENY. The optional script resizes the frame to the form's height (it only reads a number from
+ * messages sent by this app's origin).
  */
+export function iframeSnippet(origin: string, token: string, name: string): string {
+  const title = name.replace(/[<>&"]/g, '');
+  return (
+    `<iframe src="${embedUrl(origin, token)}" title="${title}" style="width:100%;height:640px;border:0" loading="lazy"></iframe>\n` +
+    `<script>window.addEventListener('message',function(e){if(e.origin!=='${origin}'||!e.data||e.data.type!=='ah-form-height')return;` +
+    `var f=document.querySelector('iframe[src^="${embedUrl(origin, token)}"]');if(f)f.style.height=Math.min(Number(e.data.height)||640,4000)+'px';});</script>`
+  );
+}
+
+/** Button snippet for a website (a link that opens the form in its own page). */
 export function linkSnippet(origin: string, token: string, name: string): string {
   const safe = name.replace(/[<>&"]/g, '');
   return `<a href="${publicFormUrl(origin, token)}" target="_blank" rel="noopener">${safe}</a>`;

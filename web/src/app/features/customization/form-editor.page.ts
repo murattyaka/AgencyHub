@@ -20,6 +20,7 @@ import {
   Submission,
   fieldTypeLabels,
   keyFromLabel,
+  iframeSnippet,
   linkSnippet,
   publicFormUrl,
   uniqueKey,
@@ -233,11 +234,14 @@ interface EditableField extends FormField {
           <h2>Bağlantı</h2>
           @if (d.isPublished) {
             <p><a [href]="link(d)" target="_blank" rel="noopener">{{ link(d) }}</a></p>
-            <p class="meta">Web sitenize düğme olarak eklemek için:</p>
+            <p class="meta">Web sitenize sayfanın içine gömmek için (iframe):</p>
+            <pre>{{ embed(d) }}</pre>
+            <p class="meta">İkinci satır (script) isteğe bağlıdır: çerçeveyi formun yüksekliğine göre otomatik ayarlar.</p>
+            <p class="meta">Ya da düğme / bağlantı olarak eklemek için:</p>
             <pre>{{ snippet(d) }}</pre>
             <p class="meta">
-              Bağlantı tahmin edilemez bir anahtar içerir. Spam alırsanız "Bağlantıyı yenile" ile eskisini geçersiz kılın. Form güvenlik gereği başka sitelerin içine
-              (iframe) gömülemez.
+              Bağlantı tahmin edilemez bir anahtar içerir. Spam alırsanız "Bağlantıyı yenile" ile eskisini geçersiz kılın. Yalnızca bu form sayfası gömülebilir;
+              panelin diğer sayfaları başka sitelerin içine açılamaz.
             </p>
           } @else {
             <p class="muted">Form kapalı; bağlantı çalışmaz. Yayına almak için "Yayında"yı işaretleyip kaydedin.</p>
@@ -263,7 +267,13 @@ interface EditableField extends FormField {
                 <dl>
                   @for (a of s.answers; track $index) {
                     <dt>{{ a.label }}</dt>
-                    <dd>{{ a.value }}</dd>
+                    <dd>
+                      @if (a.fileId) {
+                        <button mat-button type="button" (click)="download(d.id, s.id, a.fileId, a.value)" [attr.aria-label]="a.value + ' dosyasını indir'">⬇ {{ a.value }}</button>
+                      } @else {
+                        {{ a.value }}
+                      }
+                    </dd>
                   }
                 </dl>
               </li>
@@ -330,6 +340,25 @@ export class FormEditorPage implements OnInit {
 
   protected link(form: FormDetail): string {
     return publicFormUrl(window.location.origin, form.publicToken);
+  }
+
+  /** Downloads an attachment: fetched with the sign-in cookie, then saved under its own name. */
+  protected download(formId: string, submissionId: string, fileId: string, name: string): void {
+    this.api.downloadFile(formId, submissionId, fileId).subscribe({
+      next: (blob) => {
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = name;
+        link.click();
+        URL.revokeObjectURL(url);
+      },
+      error: () => this.notifier.error('Dosya indirilemedi (süresi dolmuş ya da silinmiş olabilir).'),
+    });
+  }
+
+  protected embed(form: FormDetail): string {
+    return iframeSnippet(window.location.origin, form.publicToken, form.name);
   }
 
   protected snippet(form: FormDetail): string {

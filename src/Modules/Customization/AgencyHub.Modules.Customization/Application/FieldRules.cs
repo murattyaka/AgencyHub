@@ -42,7 +42,7 @@ internal static partial class FieldRules
     public static readonly IReadOnlyList<string> FormFieldTypeList =
     [
         CustomFieldTypes.Text, CustomFieldTypes.LongText, CustomFieldTypes.Email, CustomFieldTypes.Phone, CustomFieldTypes.Number,
-        CustomFieldTypes.Date, CustomFieldTypes.Choice, CustomFieldTypes.Checkbox,
+        CustomFieldTypes.Date, CustomFieldTypes.Choice, CustomFieldTypes.Checkbox, CustomFieldTypes.File,
     ];
 
     /// <summary>
@@ -176,6 +176,15 @@ internal static partial class FieldRules
                 return null;
             case CustomFieldTypes.Checkbox when value is not ("true" or "false"):
                 return $"\"{label}\" için evet ya da hayır seçin.";
+            case CustomFieldTypes.File:
+                // The visitor sends the id of a file uploaded before; the service swaps it for "id|name" once the file is checked.
+                if (!Guid.TryParseExact(value, "N", out var fileId))
+                {
+                    return $"\"{label}\" için dosyayı yeniden yükleyin.";
+                }
+
+                value = fileId.ToString("N");
+                return null;
             case CustomFieldTypes.Email when value.Length > 254 || !EmailPattern().IsMatch(value):
                 return $"\"{label}\" için geçerli bir e-posta adresi girin.";
             case CustomFieldTypes.Phone when value.Length > 30 || !PhonePattern().IsMatch(value):
@@ -185,10 +194,25 @@ internal static partial class FieldRules
         return null;
     }
 
-    /// <summary>Human-readable value: dd.MM.yyyy for dates, Evet/Hayır for checkboxes.</summary>
+    /// <summary>A stored file answer is "id|name" (32 hex digits, a bar, the cleaned file name).</summary>
+    public static bool TryParseFile(string? value, out Guid id, out string name)
+    {
+        id = Guid.Empty;
+        name = string.Empty;
+        if (value is null || value.Length < 34 || value[32] != '|' || !Guid.TryParseExact(value.AsSpan(0, 32), "N", out id))
+        {
+            return false;
+        }
+
+        name = value[33..];
+        return true;
+    }
+
+    /// <summary>Human-readable value: dd.MM.yyyy for dates, Evet/Hayır for checkboxes, the file name for files.</summary>
     public static string Display(string type, string? value) => type switch
     {
         _ when string.IsNullOrEmpty(value) => string.Empty,
+        CustomFieldTypes.File => TryParseFile(value, out _, out var fileName) ? fileName : string.Empty,
         CustomFieldTypes.Checkbox => value == "true" ? "Evet" : "Hayır",
         CustomFieldTypes.Date when DateOnly.TryParseExact(value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) =>
             d.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture),

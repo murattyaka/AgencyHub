@@ -4,6 +4,15 @@ Biçim: [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/). Sürümleme: S
 
 ## [Unreleased]
 
+### Eklendi – 2026-12-01 (form güvenliği, dosyalar, logo ve ayar geçmişi – ADR-052)
+- **Google reCAPTCHA v2:** herkese açık formlarda "Ben robot değilim"; doğrulama sunucuda sabit Google adresine `TrustedApiClient` ile yapılır, eksik/yanlış yanıt 400, servise ulaşılamazsa 503 (fail-closed). Anahtarlar (`Captcha:SiteKey/SecretKey`) yalnızca user-secrets/ortam değişkeni; yoksa CAPTCHA istenmez. Yeni ajans ayarı `forms.captcha` (açık/kapalı). `web.config` CSP'ye yalnızca `google.com/recaptcha` ve `gstatic.com/recaptcha` eklendi.
+- **iframe gömme:** `/f/<token>?embed=1` sade görünüm (kart çerçevesiz, altbilgisiz) ve yüksekliği `postMessage` ile üst sayfaya bildirir; form editörü artık iframe + isteğe bağlı yükseklik betiği + düğme kodu verir. `frame-ancestors *` **yalnızca** `/f/*` yolunda (`web.config` `location`); panel ve API `DENY` olarak kaldı.
+- **Formda dosya yükleme:** yeni soru türü "Dosya" (PDF, PNG, JPG, DOCX, XLSX; ≤ 5 MB). Tür içerikten (imza baytları) ve uzantıyla doğrulanır; dosyalar sunucu diskinde (`Storage:RootPath`, ajans başına klasör); gönderilmeyen yüklemeler 24 saatte silinir (ajansta en çok 200). Yönetici başvuruda dosyayı indirir; başvuru/form silinince dosya da silinir. Akışlarda dosya sorusu dosya adı olarak görünür.
+- **Ajans logosu:** Ayarlar'dan PNG/JPG (≤ 512 KB, SVG yok) yüklenir; herkese açık form sayfasında görünür.
+- **Ayar değişiklik geçmişi:** yeni tablo `settings.SettingAudit` (migration `AddSettingAudit`); her ajans ayarı değişikliği ve logo yükleme/kaldırma kim/ne zaman/eski → yeni olarak kaydedilir; Ayarlar › "Değişiklik geçmişi" sekmesi (yalnızca yönetici).
+- Test: backend 859/859 (yeni: reCAPTCHA doğrulayıcı ve fake ile uç test, FileSniffer, dosya/logo/geçmiş entegrasyon testleri), web 136/136 (iframe kodu, dosya türü, logo adresi, geçmiş yardımcıları). Canlı: gömülü form, dosya yükleme + gönderme, yönetici listesinde indirme düğmesi, logo (panel + herkese açık sayfa), geçmiş, form silme (geçici test formu/logosu temizlendi).
+- Not: yanlışlıkla üzerine yazılan `settings-api.spec.ts`, git'ten geri yüklenip yeni testler eklendi (mevcut testler korunuyor).
+
 ### Eklendi – 2026-12-01 (görev yenileyicisi)
 - "Görev tamamlandı" tetikleyicisine **görev durumu (güncel)** alanı (`{{taskStatus}}`: Yapılacak / Devam ediyor / İncelemede / Tamamlandı / İptal edildi) eklendi; **öncelik** ve **başlık** da bekleme ya da onaydan sonra yeniden okunur (`TaskAutomationRefresher`). Örnek: "görev tamamlandı, 1 gün bekle, hâlâ Tamamlandı ise teşekkür e-postası gönder". Veritabanı değişmedi.
 - **Teklif için yenileyici yapılmadı (bilinçli):** Kabul edilmiş teklif bir daha değişemiyor (yalnızca gönderilmiş/reddedilmiş teklif revize edilebilir), tutarlar da sabit; yani yenilenecek bir değer yok.

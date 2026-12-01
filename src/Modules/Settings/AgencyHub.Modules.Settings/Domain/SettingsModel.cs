@@ -38,6 +38,40 @@ internal sealed class AgencySettingValue : Entity, ITenantOwned
 }
 
 /// <summary>
+/// Who changed which agency setting, when, from what to what (append-only). A change back to the default is
+/// recorded with a null new value. Values are short parameters (numbers, choices, colors), never secrets.
+/// </summary>
+internal sealed class SettingAuditEntry : Entity, ITenantOwned
+{
+    private SettingAuditEntry()
+    {
+    }
+
+    public SettingAuditEntry(string key, string? oldValue, string? newValue, DateTimeOffset atUtc, Guid? userId)
+    {
+        Key = key;
+        OldValue = oldValue;
+        NewValue = newValue;
+        ChangedAtUtc = atUtc;
+        ChangedBy = userId;
+    }
+
+    public Guid AgencyId { get; private set; }
+
+    public string Key { get; private set; } = string.Empty;
+
+    /// <summary>The agency's own value before; null = it used the default.</summary>
+    public string? OldValue { get; private set; }
+
+    /// <summary>The agency's own value after; null = back to the default.</summary>
+    public string? NewValue { get; private set; }
+
+    public DateTimeOffset ChangedAtUtc { get; private set; }
+
+    public Guid? ChangedBy { get; private set; }
+}
+
+/// <summary>
 /// The platform administrator's say on one key (global, not tenant-owned): a new default for agencies that set
 /// nothing and tighter bounds than the code's own. Platform-only keys use only <see cref="DefaultValue"/>.
 /// </summary>

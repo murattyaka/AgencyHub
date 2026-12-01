@@ -108,6 +108,17 @@ dotnet user-secrets set "Ai:AnthropicApiKey" "<anahtar>" --project src/Hosts/Age
 dotnet user-secrets set "Google:ClientId" "<istemci-kimliği>" --project src/Hosts/AgencyHub.Api
 dotnet user-secrets set "Google:ClientSecret" "<istemci-sırrı>" --project src/Hosts/AgencyHub.Api
 ```
+Formlardaki **Google reCAPTCHA v2** ("Ben robot değilim") için anahtar çiftini [Google reCAPTCHA yönetim sayfasından](https://www.google.com/recaptcha/admin) kendiniz oluşturun (tür: v2 "Ben robot değilim" onay kutusu; alan adları: paneli barındırdığınız alan adı, geliştirme için `localhost`). **Yalnızca API'ye** gerekir; sohbete yazmayın:
+```powershell
+dotnet user-secrets set "Captcha:SiteKey" "<site-anahtarı>" --project src/Hosts/AgencyHub.Api
+dotnet user-secrets set "Captcha:SecretKey" "<gizli-anahtar>" --project src/Hosts/AgencyHub.Api
+```
+Production'da `Captcha__SiteKey` ve `Captcha__SecretKey` ortam değişkenleri (secret store; repoya yazılmaz). Anahtarlar yoksa formlarda CAPTCHA **istenmez**; ajanslar Ayarlar'dan `Formlarda CAPTCHA` ile kapatabilir. API sunucusu `https://www.google.com/recaptcha/api/siteverify` adresine HTTPS ile çıkabilmeli (güvenlik duvarı); host `TrustedApis:AllowedHosts` varsayılanındadır (API `appsettings.json`'da bu bölümü ezdiyseniz `www.google.com` ekleyin).
+
+**Dosya depolama (ADR-052):** form ekleri ve logolar sunucu diskinde tutulur. Production'da `Storage__RootPath` ortam değişkenini **web kökü dışında**, yalnızca API servis hesabının yazabildiği bir klasöre verin (ör. `D:\AgencyHubFiles`); boşsa `App_Data\files` uygulama klasörünün yanında kullanılır (yalnızca geliştirme için uygun; yayında klasör silinirse dosyalar gider). **Yedekleme veritabanıyla birlikte** alınmalı. Yeni migration `AddSettingAudit` (`settings` şeması, yeni tablo; veri değiştirmez) migration bundle'ına dahildir.
+
+**iframe gömme (ADR-052):** `web/public/web.config` yalnızca `/f/*` yolu için `frame-ancestors *` verir; IIS'te **URL Rewrite sonrası bu `location` bloğunun uygulandığını ve panel sayfalarında `X-Frame-Options: DENY` ile `frame-ancestors 'none'` başlıklarının sürdüğünü** yayından sonra tarayıcı geliştirici araçlarıyla doğrulayın. CSP'deki `API_ORIGIN` yer tutucusu iki blokta da değiştirilmelidir. nginx/başka barındırmada eşdeğer: `/f/` konumunda `X-Frame-Options` olmasın ve CSP'de `frame-ancestors *` olsun.
+
 Worker için Google değerlerini de aynı şekilde tanımlayın. Geliştirmede Google'a kayıtlı yönlendirme URI'si: `http://localhost:4200/api/v1/traffic/google/callback` (Angular proxy'si API'ye iletir).
 
 ## 6. Veritabanı

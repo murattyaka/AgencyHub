@@ -73,6 +73,23 @@ export interface PlatformChange {
   max: number | null;
 }
 
+/** One recorded change of an agency setting or its logo. A null value means "default" (or "none"). */
+export interface SettingAuditItem {
+  key: string;
+  label: string;
+  oldValue: string | null;
+  newValue: string | null;
+  changedAtUtc: string;
+  changedBy: string | null;
+}
+
+/** "25", or "varsayılan" for no own value. */
+export function auditValue(value: string | null): string {
+  return value === null || value === '' ? 'varsayılan' : value;
+}
+
+export const LOGO_MAX_BYTES = 512 * 1024;
+
 @Injectable({ providedIn: 'root' })
 export class SettingsApi {
   private readonly http = inject(HttpClient);
@@ -89,6 +106,26 @@ export class SettingsApi {
 
   appearance(): Observable<Appearance> {
     return this.http.get<Appearance>(`${this.base}/appearance`);
+  }
+
+  /** Who changed what (newest first, up to 100). Owner/Admin only. */
+  audit(): Observable<SettingAuditItem[]> {
+    return this.http.get<SettingAuditItem[]>(`${this.base}/audit`);
+  }
+
+  /** The agency logo as a blob; 404 (error) when there is none. */
+  logo(): Observable<Blob> {
+    return this.http.get(`${this.base}/logo`, { responseType: 'blob' });
+  }
+
+  uploadLogo(file: File): Observable<void> {
+    const body = new FormData();
+    body.append('file', file, file.name);
+    return this.http.put<void>(`${this.base}/logo`, body);
+  }
+
+  deleteLogo(): Observable<void> {
+    return this.http.delete<void>(`${this.base}/logo`);
   }
 
   isPlatformAdmin(): Observable<{ isPlatformAdmin: boolean }> {

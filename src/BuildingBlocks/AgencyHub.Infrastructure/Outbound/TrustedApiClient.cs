@@ -12,6 +12,7 @@ public sealed class TrustedApiOptions
     [
         "www.googleapis.com", "api.wordpress.org", "oauth2.googleapis.com", "analyticsdata.googleapis.com",
         "analyticsadmin.googleapis.com", "searchconsole.googleapis.com", "www.clarity.ms", "www.tcmb.gov.tr",
+        "www.google.com", // reCAPTCHA siteverify (public forms)
     ];
 
     public TimeSpan Timeout { get; set; } = TimeSpan.FromSeconds(90);

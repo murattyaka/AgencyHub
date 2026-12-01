@@ -21,7 +21,9 @@ public sealed class EndpointSecurityTests : IClassFixture<ApiFactory>
         "/api/v1/invitations/accept",
         "/api/v1/invitations/preview",
         "/api/v1/public/forms/{token}", // ADR-046: GET form, capability link, rate limited
-        "/api/v1/public/forms/{token}", // ADR-046: POST answers, 32 KB, honeypot, per-form hourly cap
+        "/api/v1/public/forms/{token}", // ADR-046: POST answers, 32 KB, honeypot, per-form hourly cap, reCAPTCHA (ADR-052)
+        "/api/v1/public/forms/{token}/files", // ADR-052: one attachment (5 MB, PDF/PNG/JPG/DOCX/XLSX by content), rate limited, 200 pending per agency
+        "/api/v1/public/forms/{token}/logo", // ADR-052: the agency logo for the public form page (PNG/JPEG, 512 KB)
         "/api/v1/traffic/google/callback",
         "/health/live",
         "/health/ready",

@@ -1,4 +1,4 @@
-import { SettingItem, changedSettings, contrastColor, settingHint } from './settings-api';
+import { LOGO_MAX_BYTES, SettingItem, auditValue, changedSettings, contrastColor, settingHint } from './settings-api';
 
 const item = (over: Partial<SettingItem>): SettingItem => ({
   key: 'finance.runHour',
@@ -41,5 +41,17 @@ describe('settings helpers', () => {
     expect(contrastColor('#2457E6')).toBe('#ffffff');
     expect(contrastColor('#FFD600')).toBe('#000000');
     expect(contrastColor('mavi')).toBe('#ffffff');
+  });
+});
+
+describe('settings history', () => {
+  it('shows "varsayılan" for a missing own value', () => {
+    expect(auditValue(null)).toBe('varsayılan');
+    expect(auditValue('')).toBe('varsayılan');
+    expect(auditValue('25')).toBe('25');
+  });
+
+  it('limits the logo to 512 KB like the server', () => {
+    expect(LOGO_MAX_BYTES).toBe(512 * 1024);
   });
 });

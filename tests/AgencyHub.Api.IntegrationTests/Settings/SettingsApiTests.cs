@@ -85,7 +85,7 @@ public sealed class SettingsApiTests : IDisposable
 
         var reset = await (await owner.Http.PutJsonAsync(Settings, new UpdateSettingsRequest(new Dictionary<string, string?> { [SettingKeys.FinanceRunHour] = null, [SettingKeys.AccentColor] = "" }))).ReadAsync<SettingsResponse>();
 
-        Assert.Equal(12, initial.Items.Count); // platform-only keys are not offered to agencies
+        Assert.Equal(13, initial.Items.Count); // platform-only keys are not offered to agencies
         Assert.DoesNotContain(initial.Items, i => i.Key == SettingKeys.AutomationRunRetentionDays);
         Assert.All(initial.Items, i => Assert.False(i.IsCustom));
         Assert.Equal(HttpStatusCode.Forbidden, memberReads.StatusCode);
@@ -144,7 +144,7 @@ public sealed class SettingsApiTests : IDisposable
         Assert.Equal(HttpStatusCode.BadRequest, outsideCode.StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, defaultOutside.StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, boundsOnPlatformKey.StatusCode);
-        Assert.Equal(14, all.Items.Count);
+        Assert.Equal(15, all.Items.Count);
         Assert.Equal("180", updated.Items.Single(i => i.Key == SettingKeys.FormSubmissionRetentionDays).DefaultOverride);
         var retention = view.Items.Single(i => i.Key == SettingKeys.FormSubmissionRetentionDays);
         Assert.Equal(("180", "180", 90, 365, false), (retention.Value, retention.Default, retention.Min, retention.Max, retention.IsCustom));
