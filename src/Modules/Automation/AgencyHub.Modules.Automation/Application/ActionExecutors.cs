@@ -81,6 +81,12 @@ internal static class OutputKeys
 {
     public const string CreatedTaskTitle = "createdTaskTitle";
     public const string EmailRecipientCount = "emailRecipientCount";
+
+    /// <summary>Due date (dd.MM.yyyy) of the task the "Görev oluştur" step made; empty when it has none.</summary>
+    public const string CreatedTaskDue = "createdTaskDue";
+
+    /// <summary>"true" when the CRM step opened a new follow-up, "false" when the same one already existed.</summary>
+    public const string CrmFollowUpCreated = "crmFollowUpCreated";
 }
 
 internal interface IActionExecutor
@@ -203,6 +209,7 @@ internal sealed class TaskActionExecutor : IActionExecutor
                 $"Akış Stüdyosu: {context.WorkflowName}"),
             cancellationToken);
         context.SetOutput(OutputKeys.CreatedTaskTitle, title);
+        context.SetOutput(OutputKeys.CreatedTaskDue, due?.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture) ?? string.Empty);
         return "Görev oluşturuldu.";
     }
 }
@@ -242,6 +249,7 @@ internal sealed class CrmActionExecutor : IActionExecutor
                 owner,
                 $"workflow:{context.RunId:N}:{context.Index}"),
             cancellationToken);
+        context.SetOutput(OutputKeys.CrmFollowUpCreated, created ? "true" : "false");
         return created ? "CRM takip görevi oluşturuldu." : "CRM takip görevi zaten vardı.";
     }
 }

@@ -71,7 +71,7 @@ public sealed class AutomationApiTests : IDisposable
         using var crmRejected = await owner.Http.PostJsonAsync(Base, crmOnLead);
 
         Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
-        Assert.Equal(9, catalog.Events.Count);
+        Assert.Equal(10, catalog.Events.Count);
         Assert.Contains(catalog.Events, e => e.Type == AutomationEventTypes.InvoiceOverdue);
         Assert.Contains(catalog.Events, e => e.Type == AutomationEventTypes.SslExpiring);
         Assert.Equal(8, catalog.Templates.Count);

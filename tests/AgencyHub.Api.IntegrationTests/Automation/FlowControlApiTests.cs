@@ -134,7 +134,7 @@ public sealed class FlowControlApiTests : IDisposable
             Task("Ana görev"),
             Wait("1", "Hours"),
             Task("Devam: {{createdTaskTitle}}"),
-            Email("Alıcı sayısı: {{emailRecipientCount}}", "Görev: {{createdTaskTitle}}"),
+            Email("Özet", "Görev: {{createdTaskTitle}}"),
             Email("Sonuç: {{emailRecipientCount}}", "Önceki e-posta {{emailRecipientCount}} alıcıya gitti."),
         ]));
 
@@ -148,7 +148,7 @@ public sealed class FlowControlApiTests : IDisposable
         Assert.Equal(RunStatus.Succeeded, run.Status);
         Assert.Equal("Devam: Ana görev", Assert.Single(tasks.Items).Title);
         // Before any e-mail was sent the count is still empty; afterwards it is available.
-        var first = Assert.Single(_mail.Sent, m => m.Subject == "Alıcı sayısı:");
+        var first = Assert.Single(_mail.Sent, m => m.Subject == "Özet");
         Assert.Contains("Görev: Devam: Ana görev", first.TextBody, StringComparison.Ordinal); // the latest task step wins
         var second = Assert.Single(_mail.Sent, m => m.Subject == "Sonuç: 1");
         Assert.Contains("1 alıcıya gitti", second.TextBody, StringComparison.Ordinal);

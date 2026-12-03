@@ -16,6 +16,9 @@ public static class AutomationEventTypes
     /// <summary>A site's valid SSL certificate has 30 days or less left (data: websiteId, websiteName, url, daysLeft, expiresOn).</summary>
     public const string SslExpiring = "ssl.expiring";
 
+    /// <summary>A domain registration (RDAP) has 30 days or less left (data: websiteId, domain, daysLeft, expiresOn, registrar).</summary>
+    public const string DomainExpiring = "domain.expiring";
+
     /// <summary>A public form was submitted (data: formId, formName, submissionId, leadId + the form's own field keys).</summary>
     public const string FormSubmitted = "form.submitted";
 }

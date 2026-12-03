@@ -6,6 +6,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { toApiError } from '../../core/api/api-error';
 import { PlatformChange, PlatformItem, SettingGroup, SettingsApi } from '../../core/api/settings-api';
 import { Notifier } from '../../shared/notifier.service';
+import { SettingsHistory } from './settings-history';
 
 interface Row {
   defaultValue: string;
@@ -19,7 +20,7 @@ interface Row {
  */
 @Component({
   selector: 'app-platform-settings',
-  imports: [MatButtonModule, MatFormFieldModule, MatInputModule, MatSelectModule],
+  imports: [MatButtonModule, MatFormFieldModule, MatInputModule, MatSelectModule, SettingsHistory],
   styles: `
     .item {
       display: grid;
@@ -129,6 +130,7 @@ interface Row {
         <button mat-flat-button type="button" (click)="save()" [disabled]="busy() || changes().length === 0">Platform ayarlarını kaydet{{ changes().length ? ' (' + changes().length + ')' : '' }}</button>
         <button mat-button type="button" (click)="discard()" [disabled]="busy() || changes().length === 0">Değişiklikleri at</button>
       </div>
+      <app-settings-history scope="platform" style="display: block; margin-top: 16px" />
     }
   `,
 })

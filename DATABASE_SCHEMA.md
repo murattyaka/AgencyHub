@@ -227,6 +227,8 @@ Akış Stüdyosu (ADR-044). Diğer modüllere FK yok; WorkflowVersions ve Runs �
 | `PlatformSettings` (**global**, AgencyId yok) | Key(60) **unique**, DefaultValue(200), MinValue, MaxValue, UpdatedAtUtc, UpdatedBy · yalnızca platform yöneticisi yazar |
 | `SettingAudit` (tenant, **migration `AddSettingAudit`, 2026-12-01, ADR-052**) | Key(60), OldValue(200) null, NewValue(200) null (null = varsayılan), ChangedAtUtc, ChangedBy · index (AgencyId, ChangedAtUtc) · yalnızca eklenir; değerler kısa parametrelerdir (sır yok); logo değişimi `appearance.logo` anahtarıyla ("var"/"yüklendi") |
 
+| `PlatformSettingAudit` (**global**, AgencyId yok, **migration `AddPlatformSettingAudit`, 2026-12-03, ADR-053**) | Key(60), OldValue(200) null, NewValue(200) null ("varsayılan 180 · alt 90 · üst 365" biçiminde metin; null = platform değeri yok), ChangedAtUtc, ChangedBy · index (ChangedAtUtc) · yalnızca eklenir; yalnızca platform yöneticisi okur |
+
 **Dosyalar (ADR-052):** form ekleri ve logo veritabanında değil **sunucu diskinde** tutulur: `{Storage:RootPath}/{agencyId}/{pending\|forms\|logo}/{guid}.bin` + `.json` (ad, tür, boyut). Form yanıtı `DataJson` içinde dosya sorusunun değeri `"{guid32}\|{dosya adı}"`. Başvuru, saklama süresi dolunca ya da form silinince dosyası da silinir; gönderilmeyen yüklemeler (`pending`) 24 saat sonra silinir. Yedekleme veritabanıyla **birlikte** alınmalıdır.
 
 ## Şema: `custom` (migration `InitialCustomization`, 2026-11-22, ADR-046) ✅

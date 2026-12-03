@@ -55,6 +55,7 @@ public static class SettingsModule
         var platform = endpoints.MapGroup("/api/v1/platform/settings").WithTags("Settings").RequireAuthorization(AuthorizationPolicies.AgencyAdmin);
         platform.MapGet("/", (SettingsService s, CancellationToken ct) => s.GetPlatformAsync(ct)).WithName("GetPlatformSettings");
         platform.MapPut("/", (UpdatePlatformRequest r, SettingsService s, CancellationToken ct) => s.UpdatePlatformAsync(r, ct)).WithName("UpdatePlatformSettings");
+        platform.MapGet("/audit", (SettingsService s, CancellationToken ct) => s.PlatformAuditAsync(ct)).WithName("GetPlatformSettingsAudit");
         return endpoints;
     }
 

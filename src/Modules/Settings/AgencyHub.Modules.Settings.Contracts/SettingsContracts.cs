@@ -16,6 +16,9 @@ public static class SettingKeys
     // Site izleme
     public const string MonitoringSslWarningDays = "monitoring.sslWarningDays";
 
+    // Alan adları
+    public const string DomainsExpiryWarningDays = "domains.expiryWarningDays";
+
     // Akış Stüdyosu ve formlar
     public const string AutomationMaxRunsPerHour = "automation.maxRunsPerHour";
     public const string FormMaxSubmissionsPerHour = "forms.maxSubmissionsPerHour";

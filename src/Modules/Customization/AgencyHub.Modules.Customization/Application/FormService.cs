@@ -1,4 +1,4 @@
-﻿using System.Globalization;
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -92,6 +92,12 @@ internal enum PublicUploadStatus
     NotFound = 2,
     TooMany = 3,
     Invalid = 4,
+
+    /// <summary>The antivirus found a signature in the file.</summary>
+    Infected = 5,
+
+    /// <summary>The antivirus is configured but could not be reached: the file is not stored.</summary>
+    ScannerUnavailable = 6,
 }
 
 /// <param name="Values">Answers by field key (strings, numbers or booleans).</param>
@@ -133,7 +139,7 @@ internal sealed class FormService
     /// <summary>Keys that would collide with Akış Stüdyosu fields of the "Form gönderildi" trigger.</summary>
     public static readonly IReadOnlySet<string> ReservedKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
     {
-        "formId", "formName", "submissionId", "leadId", "workflowName", "runDate", "approvedBy", "approvalComment", "createdTaskTitle", "emailRecipientCount", "hp",
+        "formId", "formName", "submissionId", "leadId", "workflowName", "runDate", "approvedBy", "approvalComment", "createdTaskTitle", "emailRecipientCount", "createdTaskDue", "crmFollowUpCreated", "hp",
     };
 
     private readonly CustomizationModuleDbContext _db;
@@ -362,6 +368,7 @@ internal sealed partial class PublicFormService
     private readonly ILogger<PublicFormService> _logger;
     private readonly ICaptchaVerifier _captcha;
     private readonly IFileStore _files;
+    private readonly IMalwareScanner _scanner;
 
     public PublicFormService(
         CustomizationModuleDbContext db,
@@ -373,8 +380,10 @@ internal sealed partial class PublicFormService
         TimeProvider timeProvider,
         ILogger<PublicFormService> logger,
         ICaptchaVerifier captcha,
-        IFileStore files)
+        IFileStore files,
+        IMalwareScanner scanner)
     {
+        _scanner = scanner;
         _files = files;
         _captcha = captcha;
         _db = db;
@@ -454,6 +463,16 @@ internal sealed partial class PublicFormService
         if (whole.Length > MaxFileBytes)
         {
             return (PublicUploadStatus.Invalid, null);
+        }
+
+        if (_scanner.IsEnabled)
+        {
+            whole.Position = 0;
+            var scan = await _scanner.ScanAsync(whole, ct);
+            if (scan.Outcome != ScanOutcome.Clean)
+            {
+                return (scan.Outcome == ScanOutcome.Infected ? PublicUploadStatus.Infected : PublicUploadStatus.ScannerUnavailable, null);
+            }
         }
 
         whole.Position = 0;

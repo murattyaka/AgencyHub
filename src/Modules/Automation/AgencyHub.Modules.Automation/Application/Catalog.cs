@@ -163,6 +163,8 @@ internal static class AutomationCatalog
         // Results of earlier steps (ActionContext.Outputs): empty until such a step has run in this run.
         new(OutputKeys.CreatedTaskTitle, "Oluşturulan görev", FieldType.Text, Sample: "Siteyi kontrol et"),
         new(OutputKeys.EmailRecipientCount, "E-postanın alıcı sayısı", FieldType.Number, Sample: "3"),
+        new(OutputKeys.CreatedTaskDue, "Oluşturulan görevin son tarihi", FieldType.Text, Sample: "05.12.2026"),
+        new(OutputKeys.CrmFollowUpCreated, "CRM takip görevi yeni açıldı mı", FieldType.Choice, [new FieldOption("true", "Evet"), new FieldOption("false", "Hayır (zaten vardı)")], Sample: "true"),
     ];
 
     public static readonly IReadOnlyList<EventTriggerInfo> Events =
@@ -193,6 +195,14 @@ internal static class AutomationCatalog
             new("url", "Adres", FieldType.Text, Sample: "https://www.example.com"),
             new("daysLeft", "Kalan gün", FieldType.Number, Sample: "12"),
             new("expiresOn", "Bitiş tarihi", FieldType.Text, Sample: "10.12.2026"),
+        ]),
+        new(AutomationEventTypes.DomainExpiring, "Alan adı bitiyor", "Bir sitenin alan adı kaydının bitmesine 30 gün veya daha az kaldığında (her bitiş tarihi için bir kez; gün sayısı Ayarlar'dan değişir).",
+        [
+            new("websiteId", "Site kimliği", FieldType.Text, Hidden: true),
+            new("domain", "Alan adı", FieldType.Text, Sample: "ornek-ajans.com.tr"),
+            new("daysLeft", "Kalan gün", FieldType.Number, Sample: "21"),
+            new("expiresOn", "Bitiş tarihi", FieldType.Text, Sample: "24.12.2026"),
+            new("registrar", "Kayıt kuruluşu", FieldType.Text, Sample: "Örnek Registrar"),
         ]),
         new(AutomationEventTypes.LeadCreated, "Yeni aday eklendi", "CRM'e yeni bir aday (potansiyel müşteri) eklendiğinde. Aday durumu, tahmini değer ve sorumlu, bekleme ya da onaydan sonra güncel haliyle okunur (ör. \"2 gün sonra hâlâ Yeni ise\").",
         [

@@ -3,6 +3,7 @@ using AgencyHub.Api.IntegrationTests.Infrastructure;
 using AgencyHub.Infrastructure.NameResolution;
 using AgencyHub.Modules.Actions.Domain;
 using AgencyHub.Modules.Actions.Infrastructure;
+using AgencyHub.Modules.Automation.Contracts;
 using AgencyHub.Modules.Domains.Application;
 using AgencyHub.Modules.Domains.Domain;
 using AgencyHub.Modules.Domains.Infrastructure;
@@ -110,6 +111,7 @@ public sealed class ChannelsApiTests : IClassFixture<ApiFactory>
 public sealed class DomainCheckFlowTests : IDisposable
 {
     private readonly FakeDns _dns = new();
+    private readonly List<AutomationEvent> _published = [];
     private readonly ApiFactory _factory;
 
     public DomainCheckFlowTests(SqlServerTestDatabase database)
@@ -118,6 +120,7 @@ public sealed class DomainCheckFlowTests : IDisposable
         {
             services.Replace(ServiceDescriptor.Singleton<IDnsRecordResolver>(_dns));
             services.AddSingleton<IRdapClient>(new FixedRdap(DateTimeOffset.UtcNow.AddDays(10)));
+            services.AddSingleton<IAutomationEventPublisher>(new CapturingPublisher(_published));
             services.AddScoped<DomainChecker>();
         });
     }
@@ -158,6 +161,14 @@ public sealed class DomainCheckFlowTests : IDisposable
             Assert.Equal(["domain.expiring", "domain.nameservers-changed", "email.dmarc-missing"], rules); // SPF fixed in 2nd check
         }
 
+        // The registration ends in 10 days (< 30): workflows get "domain.expiring" with the domain and the registrar;
+        // the key carries the expiry date, so the repeated check publishes the same key (stored once by the inbox).
+        var expiring = _published.Where(e => e.Type == AutomationEventTypes.DomainExpiring).ToList();
+        Assert.Equal(2, expiring.Count);
+        Assert.Single(expiring.Select(e => e.SourceKey).Distinct());
+        Assert.Equal("ornek-ajans.com.tr", expiring[0].Data["domain"]);
+        Assert.Equal("Test Registrar", expiring[0].Data["registrar"]);
+        Assert.Equal(websiteId.ToString(), expiring[0].Data["websiteId"]);
         // A DNS outage must not resolve (or invent) e-mail findings.
         _dns.Fail = true;
         await CheckAsync(agencyId, profileId);
@@ -179,6 +190,15 @@ public sealed class DomainCheckFlowTests : IDisposable
         var scope = _factory.Services.CreateScope();
         scope.ServiceProvider.GetRequiredService<ITenantContextSetter>().SetTenant(agencyId);
         return scope;
+    }
+
+    private sealed class CapturingPublisher(List<AutomationEvent> sink) : IAutomationEventPublisher
+    {
+        public Task PublishAsync(AutomationEvent automationEvent, CancellationToken cancellationToken)
+        {
+            sink.Add(automationEvent);
+            return Task.CompletedTask;
+        }
     }
 
     private sealed class FixedRdap(DateTimeOffset expires) : IRdapClient

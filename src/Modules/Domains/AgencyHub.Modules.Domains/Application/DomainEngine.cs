@@ -5,8 +5,10 @@ using AgencyHub.Infrastructure.NameResolution;
 using AgencyHub.Infrastructure.Outbound;
 using AgencyHub.Infrastructure.Persistence;
 using AgencyHub.Modules.Actions.Contracts;
+using AgencyHub.Modules.Automation.Contracts;
 using AgencyHub.Modules.Domains.Domain;
 using AgencyHub.Modules.Domains.Infrastructure;
+using AgencyHub.Modules.Settings.Contracts;
 using AgencyHub.Modules.Website.Contracts;
 using AgencyHub.SharedKernel.Tenancy;
 using Microsoft.EntityFrameworkCore;
@@ -208,9 +210,21 @@ internal sealed class DomainChecker
     private readonly IFindingSink _findings;
     private readonly TimeProvider _timeProvider;
     private readonly IOptions<DomainOptions> _options;
+    private readonly IEnumerable<IAutomationEventPublisher> _automation;
+    private readonly IEnumerable<ISettingsReader> _settings;
 
-    public DomainChecker(DomainsModuleDbContext db, IRdapClient rdap, IDnsRecordResolver dns, IFindingSink findings, TimeProvider timeProvider, IOptions<DomainOptions> options)
+    public DomainChecker(
+        DomainsModuleDbContext db,
+        IRdapClient rdap,
+        IDnsRecordResolver dns,
+        IFindingSink findings,
+        TimeProvider timeProvider,
+        IOptions<DomainOptions> options,
+        IEnumerable<IAutomationEventPublisher> automation,
+        IEnumerable<ISettingsReader> settings)
     {
+        _automation = automation;
+        _settings = settings;
         _db = db;
         _rdap = rdap;
         _dns = dns;
@@ -266,6 +280,24 @@ internal sealed class DomainChecker
 
         profile.Checked(_timeProvider.GetUtcNow(), TimeSpan.FromHours(_options.Value.CheckIntervalHours), errors.Count == 0 ? null : string.Join(" ", errors));
         await _db.SaveChangesAsync(cancellationToken);
+        await PublishExpiryAsync(profile, now, cancellationToken);
+    }
+
+    /// <summary>"Alan adı bitiyor" for workflows (the agency's own threshold); keyed by expiry date, so each date is stored once.</summary>
+    private async Task PublishExpiryAsync(DomainProfile profile, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var days = _settings.FirstOrDefault() is { } reader
+            ? (await reader.GetAsync(cancellationToken)).GetInt(SettingKeys.DomainsExpiryWarningDays, DomainExpiryEvent.WarningDays)
+            : DomainExpiryEvent.WarningDays;
+        if (DomainExpiryEvent.Build(profile, now, days) is not { } expiring)
+        {
+            return;
+        }
+
+        foreach (var publisher in _automation)
+        {
+            await publisher.PublishAsync(expiring, cancellationToken);
+        }
     }
 }
 

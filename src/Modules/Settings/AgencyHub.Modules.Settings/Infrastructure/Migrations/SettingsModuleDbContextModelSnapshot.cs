@@ -56,6 +56,38 @@ namespace AgencyHub.Modules.Settings.Infrastructure.Migrations
                     b.ToTable("AgencySettings", "settings");
                 });
 
+            modelBuilder.Entity("AgencyHub.Modules.Settings.Domain.PlatformSettingAuditEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("ChangedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid?>("ChangedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<string>("NewValue")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("OldValue")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ChangedAtUtc");
+
+                    b.ToTable("PlatformSettingAudit", "settings");
+                });
+
             modelBuilder.Entity("AgencyHub.Modules.Settings.Domain.PlatformSettingOverride", b =>
                 {
                     b.Property<Guid>("Id")

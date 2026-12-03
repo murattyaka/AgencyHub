@@ -113,6 +113,11 @@ export class SettingsApi {
     return this.http.get<SettingAuditItem[]>(`${this.base}/audit`);
   }
 
+  /** Changes of platform defaults and bounds (platform administrators only). */
+  platformAudit(): Observable<SettingAuditItem[]> {
+    return this.http.get<SettingAuditItem[]>('/api/v1/platform/settings/audit');
+  }
+
   /** The agency logo as a blob; 404 (error) when there is none. */
   logo(): Observable<Blob> {
     return this.http.get(`${this.base}/logo`, { responseType: 'blob' });

@@ -47,8 +47,71 @@ internal static partial class DefinitionValidator
         }
 
         ValidateActions(definition.Actions, fields, errors, "actions", insideBranch: false);
+        if (errors.Count == 0)
+        {
+            ValidateOutputOrder(definition.Actions, new HashSet<string>(StringComparer.Ordinal), errors, "actions");
+        }
+
         return errors;
     }
+
+    /// <summary>Which step type produces each result field (see <see cref="OutputKeys"/>).</summary>
+    private static readonly Dictionary<string, string> OutputProducers = new(StringComparer.Ordinal)
+    {
+        [OutputKeys.CreatedTaskTitle] = AutomationCatalog.TaskAction,
+        [OutputKeys.CreatedTaskDue] = AutomationCatalog.TaskAction,
+        [OutputKeys.EmailRecipientCount] = AutomationCatalog.EmailAction,
+        [OutputKeys.CrmFollowUpCreated] = AutomationCatalog.CrmAction,
+    };
+
+    /// <summary>
+    /// A result field only exists once a step of the producing type has run, so using it before any such step (in
+    /// run order: the main list, each branch's Yes path, then its No path) always renders empty. That is a mistake, not
+    /// a choice: the editor says which step has to come first.
+    /// </summary>
+    private static void ValidateOutputOrder(IReadOnlyList<ActionDefinition>? actions, HashSet<string> produced, List<DefinitionError> errors, string prefix)
+    {
+        for (var i = 0; i < (actions?.Count ?? 0); i++)
+        {
+            var action = actions![i];
+            var path = $"{prefix}[{i}]";
+            foreach (var (key, value) in action.Parameters ?? new Dictionary<string, string?>())
+            {
+                foreach (Match match in PlaceholderUse().Matches(value ?? string.Empty))
+                {
+                    ReportIfNotYet(match.Groups[1].Value, $"{path}.{key}");
+                }
+            }
+
+            foreach (var rule in action.Conditions?.Rules ?? [])
+            {
+                ReportIfNotYet(rule?.Field, $"{path}.conditions");
+            }
+
+            foreach (var (outputKey, producer) in OutputProducers)
+            {
+                if (producer == action.Type)
+                {
+                    produced.Add(outputKey);
+                }
+            }
+
+            ValidateOutputOrder(action.Then, produced, errors, $"{path}.then");
+            ValidateOutputOrder(action.Else, produced, errors, $"{path}.else");
+        }
+
+        void ReportIfNotYet(string? key, string errorPath)
+        {
+            if (key is not null && OutputProducers.TryGetValue(key, out var producer) && !produced.Contains(key))
+            {
+                var label = AutomationCatalog.FindAction(producer)?.Label ?? producer;
+                errors.Add(new(errorPath, $"\"{key}\" alanı, \"{label}\" adımı çalıştıktan sonra dolar; bu adımdan önce bir \"{label}\" adımı ekleyin."));
+            }
+        }
+    }
+
+    [GeneratedRegex(@"\{\{\s*([A-Za-z][A-Za-z0-9]*)\s*\}\}", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 200)]
+    private static partial Regex PlaceholderUse();
 
     private static void ValidateWebhookFields(IReadOnlyList<WebhookFieldDefinition>? webhookFields, List<DefinitionError> errors)
     {

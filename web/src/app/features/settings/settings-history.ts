@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, input, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { toApiError } from '../../core/api/api-error';
 import { SettingAuditItem, SettingsApi, auditValue } from '../../core/api/settings-api';
@@ -34,7 +34,7 @@ import { Notifier } from '../../shared/notifier.service';
   template: `
     <div class="panel">
       <div class="bar" style="display: flex; align-items: center">
-        <h2 style="margin: 0">Değişiklik geçmişi</h2>
+        <h2 style="margin: 0">{{ scope() === 'platform' ? 'Platform değişiklik geçmişi' : 'Değişiklik geçmişi' }}</h2>
         <span style="flex: 1 1 auto"></span>
         <button mat-button type="button" (click)="load()">Yenile</button>
       </div>
@@ -72,6 +72,9 @@ export class SettingsHistory implements OnInit {
   private readonly api = inject(SettingsApi);
   private readonly notifier = inject(Notifier);
 
+  /** "agency": this agency's settings and logo; "platform": platform defaults and bounds (platform administrators). */
+  readonly scope = input<'agency' | 'platform'>('agency');
+
   protected readonly items = signal<SettingAuditItem[]>([]);
   protected readonly loaded = signal(false);
 
@@ -85,7 +88,7 @@ export class SettingsHistory implements OnInit {
   }
 
   protected load(): void {
-    this.api.audit().subscribe({
+    (this.scope() === 'platform' ? this.api.platformAudit() : this.api.audit()).subscribe({
       next: (items) => {
         this.items.set(items);
         this.loaded.set(true);

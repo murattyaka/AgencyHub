@@ -138,7 +138,9 @@ public static class CustomizationModule
         {
             PublicUploadStatus.Accepted => TypedResults.Ok(result),
             PublicUploadStatus.TooMany => TypedResults.Problem("Şu anda çok fazla dosya yükleniyor; lütfen biraz sonra tekrar deneyin.", statusCode: StatusCodes.Status429TooManyRequests),
-            PublicUploadStatus.Invalid => TypedResults.Problem("Yalnızca PDF, PNG, JPG, DOCX ve XLSX dosyaları kabul edilir (en fazla 5 MB).", statusCode: StatusCodes.Status400BadRequest),
+            PublicUploadStatus.Infected => TypedResults.Problem("Dosya güvenlik taramasından geçemedi; başka bir dosya seçin.", statusCode: StatusCodes.Status400BadRequest),
+            PublicUploadStatus.ScannerUnavailable => TypedResults.Problem("Güvenlik taraması şu anda yapılamıyor; lütfen biraz sonra tekrar deneyin.", statusCode: StatusCodes.Status503ServiceUnavailable),
+            PublicUploadStatus.Invalid =>TypedResults.Problem("Yalnızca PDF, PNG, JPG, DOCX ve XLSX dosyaları kabul edilir (en fazla 5 MB).", statusCode: StatusCodes.Status400BadRequest),
             _ => TypedResults.NotFound(),
         };
     }

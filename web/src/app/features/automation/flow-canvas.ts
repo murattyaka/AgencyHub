@@ -89,6 +89,19 @@ const UNIT_LABELS: Record<string, string> = { Minutes: 'dakika', Hours: 'saat', 
       font-size: 16px;
       line-height: 1;
     }
+    .tether {
+      position: absolute;
+      left: 50%;
+      top: 0;
+      overflow: visible;
+      pointer-events: none;
+    }
+    .tether line {
+      stroke: var(--ah-primary);
+      stroke-width: 1.5;
+      stroke-dasharray: 4 3;
+      opacity: 0.7;
+    }
     .node.moved {
       box-shadow: 0 4px 12px rgb(0 0 0 / 25%);
       position: relative;
@@ -240,6 +253,7 @@ const UNIT_LABELS: Record<string, string> = { Minutes: 'dakika', Hours: 'saat', 
       min-height: 72px;
     }
     .item {
+      position: relative;
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -475,8 +489,8 @@ const UNIT_LABELS: Record<string, string> = { Minutes: 'dakika', Hours: 'saat', 
         (cdkDropListDropped)="dropped($event)"
       >
         @for (step of steps; track $index; let i = $index; let last = $last) {
-          <!-- A branch contains drag items of its own paths: nested cdkDrag would start together with them, so branches move with the ↑/↓ buttons. -->
-          <div class="item" cdkDrag [cdkDragData]="stepData(step)" [cdkDragDisabled]="step.type === branchType">
+          <!-- A branch contains drag items of its own paths: it starts moving only from its own ◆ handle (cdkDragHandle), so dragging an inner step never drags the branch. -->
+          <div class="item" cdkDrag [cdkDragData]="stepData(step)">
             <button
               type="button"
               class="node"
@@ -490,7 +504,7 @@ const UNIT_LABELS: Record<string, string> = { Minutes: 'dakika', Hours: 'saat', 
               [attr.aria-label]="(info(step.type)?.label ?? step.type) + ' adımını düzenle'"
             >
               @if (step.type === branchType) {
-                <span class="handle" title="Dalı yan paneldeki ↑/↓ ile taşıyın" aria-hidden="true">◆</span>
+                <span class="handle" cdkDragHandle title="Dalı sürükleyin ya da yan paneldeki ↑/↓ ile taşıyın" aria-hidden="true">◆</span>
               } @else {
                 <span class="handle" cdkDragHandle title="Sürükleyin" aria-hidden="true">⋮⋮</span>
               }
@@ -504,6 +518,9 @@ const UNIT_LABELS: Record<string, string> = { Minutes: 'dakika', Hours: 'saat', 
               }
               <span class="summary">{{ summary(step) }}</span>
             </button>
+            @if (tether(key, i, step); as t) {
+              <svg class="tether" width="1" height="1" aria-hidden="true"><line x1="0" y1="22" [attr.x2]="t.x" [attr.y2]="t.y + 22" /></svg>
+            }
             @if (step.type === branchType) {
               <div class="branch">
                 <div class="line"></div>
@@ -580,6 +597,13 @@ export class FlowCanvas {
     const live = this.live();
     const [x, y] = live && live.key === key && live.index === index ? [live.x, live.y] : [step.offsetX ?? 0, step.offsetY ?? 0];
     return x === 0 && y === 0 ? null : `translate(${x}px, ${y}px)`;
+  }
+
+  /** Where a moved node sits relative to its automatic place (null = not moved); a dashed line ties it back to the flow. */
+  protected tether(key: ListKey, index: number, step: ActionDefinition): { x: number; y: number } | null {
+    const live = this.live();
+    const [x, y] = live && live.key === key && live.index === index ? [live.x, live.y] : [step.offsetX ?? 0, step.offsetY ?? 0];
+    return x === 0 && y === 0 ? null : { x, y };
   }
 
   protected startMove(event: PointerEvent, key: ListKey, index: number, step: ActionDefinition): void {

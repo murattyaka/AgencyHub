@@ -85,7 +85,7 @@ public sealed class SettingsApiTests : IDisposable
 
         var reset = await (await owner.Http.PutJsonAsync(Settings, new UpdateSettingsRequest(new Dictionary<string, string?> { [SettingKeys.FinanceRunHour] = null, [SettingKeys.AccentColor] = "" }))).ReadAsync<SettingsResponse>();
 
-        Assert.Equal(13, initial.Items.Count); // platform-only keys are not offered to agencies
+        Assert.Equal(14, initial.Items.Count); // platform-only keys are not offered to agencies
         Assert.DoesNotContain(initial.Items, i => i.Key == SettingKeys.AutomationRunRetentionDays);
         Assert.All(initial.Items, i => Assert.False(i.IsCustom));
         Assert.Equal(HttpStatusCode.Forbidden, memberReads.StatusCode);
@@ -136,6 +136,16 @@ public sealed class SettingsApiTests : IDisposable
 
         var cleared = await (await admin.Http.PutJsonAsync(Platform, new UpdatePlatformRequest([new PlatformChange(SettingKeys.FormSubmissionRetentionDays, null, null, null)]))).ReadAsync<PlatformSettingsResponse>();
 
+        // Platform changes have their own history (platform administrators only); a change back to nothing is recorded too.
+        var history = await (await admin.Http.GetPathAsync($"{Platform}/audit")).ReadAsync<List<SettingAuditItem>>();
+        using var ownerHistory = await agencyOwner.Http.GetPathAsync($"{Platform}/audit");
+        var retentionChanges = history.Where(h => h.Key == SettingKeys.FormSubmissionRetentionDays).ToList();
+        Assert.Equal(HttpStatusCode.Forbidden, ownerHistory.StatusCode);
+        Assert.Equal((null, "varsayılan 180 · alt 90 · üst 365"), (retentionChanges[1].OldValue, retentionChanges[1].NewValue));
+        Assert.Equal(("varsayılan 180 · alt 90 · üst 365", null), (retentionChanges[0].OldValue, retentionChanges[0].NewValue)); // newest first: the clearing
+        Assert.Contains(history, h => h.Key == SettingKeys.AutomationMaxRunsPerHour && h.NewValue == "varsayılan 50 · üst 200");
+        Assert.All(history, h => Assert.False(string.IsNullOrEmpty(h.ChangedBy)));
+
         Assert.True(adminIdentity.IsPlatformAdmin);
         Assert.False(ownerIdentity.IsPlatformAdmin);
         Assert.Equal(HttpStatusCode.Forbidden, ownerReads.StatusCode);
@@ -144,7 +154,7 @@ public sealed class SettingsApiTests : IDisposable
         Assert.Equal(HttpStatusCode.BadRequest, outsideCode.StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, defaultOutside.StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, boundsOnPlatformKey.StatusCode);
-        Assert.Equal(15, all.Items.Count);
+        Assert.Equal(16, all.Items.Count);
         Assert.Equal("180", updated.Items.Single(i => i.Key == SettingKeys.FormSubmissionRetentionDays).DefaultOverride);
         var retention = view.Items.Single(i => i.Key == SettingKeys.FormSubmissionRetentionDays);
         Assert.Equal(("180", "180", 90, 365, false), (retention.Value, retention.Default, retention.Min, retention.Max, retention.IsCustom));

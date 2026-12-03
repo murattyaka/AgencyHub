@@ -7,6 +7,8 @@
     <ProjectReference Include="..\..\Identity\AgencyHub.Modules.Identity.Contracts\AgencyHub.Modules.Identity.Contracts.csproj" />
     <ProjectReference Include="..\..\Website\AgencyHub.Modules.Website.Contracts\AgencyHub.Modules.Website.Contracts.csproj" />
     <ProjectReference Include="..\..\Actions\AgencyHub.Modules.Actions.Contracts\AgencyHub.Modules.Actions.Contracts.csproj" />
+    <ProjectReference Include="..\..\Automation\AgencyHub.Modules.Automation.Contracts\AgencyHub.Modules.Automation.Contracts.csproj" />
+    <ProjectReference Include="..\..\Settings\AgencyHub.Modules.Settings.Contracts\AgencyHub.Modules.Settings.Contracts.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />

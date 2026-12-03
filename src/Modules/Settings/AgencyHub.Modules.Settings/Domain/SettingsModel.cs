@@ -72,6 +72,36 @@ internal sealed class SettingAuditEntry : Entity, ITenantOwned
 }
 
 /// <summary>
+/// Who changed a platform-wide default or bound, when, from what to what (global, append-only; no AgencyId).
+/// Values are short texts like "varsayılan 200 · alt 30 · üst 300"; null = no platform value.
+/// </summary>
+internal sealed class PlatformSettingAuditEntry : Entity
+{
+    private PlatformSettingAuditEntry()
+    {
+    }
+
+    public PlatformSettingAuditEntry(string key, string? oldValue, string? newValue, DateTimeOffset atUtc, Guid? userId)
+    {
+        Key = key;
+        OldValue = oldValue;
+        NewValue = newValue;
+        ChangedAtUtc = atUtc;
+        ChangedBy = userId;
+    }
+
+    public string Key { get; private set; } = string.Empty;
+
+    public string? OldValue { get; private set; }
+
+    public string? NewValue { get; private set; }
+
+    public DateTimeOffset ChangedAtUtc { get; private set; }
+
+    public Guid? ChangedBy { get; private set; }
+}
+
+/// <summary>
 /// The platform administrator's say on one key (global, not tenant-owned): a new default for agencies that set
 /// nothing and tighter bounds than the code's own. Platform-only keys use only <see cref="DefaultValue"/>.
 /// </summary>

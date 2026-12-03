@@ -421,6 +421,13 @@ internal sealed class SettingsService
         foreach (var (key, defaultValue, min, max) in changes)
         {
             existing.TryGetValue(key, out var row);
+            var before = row is null ? null : DescribePlatformValue(row.DefaultValue, row.MinValue, row.MaxValue);
+            var after = DescribePlatformValue(defaultValue, min, max);
+            if (!string.Equals(before, after, StringComparison.Ordinal))
+            {
+                _db.PlatformAudit.Add(new PlatformSettingAuditEntry(key, before, after, now, _currentUser.UserId));
+            }
+
             if (defaultValue is null && min is null && max is null)
             {
                 if (row is not null)
@@ -450,6 +457,44 @@ internal sealed class SettingsService
         }
 
         return await GetPlatformAsync(ct);
+    }
+
+    /// <summary>"varsayılan 200 · alt 30 · üst 300" for the parts that are set; null when none is.</summary>
+    internal static string? DescribePlatformValue(string? defaultValue, int? min, int? max)
+    {
+        var parts = new List<string>();
+        if (defaultValue is not null)
+        {
+            parts.Add($"varsayılan {defaultValue}");
+        }
+
+        if (min is not null)
+        {
+            parts.Add($"alt {min.Value.ToString(CultureInfo.InvariantCulture)}");
+        }
+
+        if (max is not null)
+        {
+            parts.Add($"üst {max.Value.ToString(CultureInfo.InvariantCulture)}");
+        }
+
+        return parts.Count == 0 ? null : string.Join(" · ", parts);
+    }
+
+    /// <summary>Changes of platform defaults and bounds (newest first). Platform administrators only.</summary>
+    public async Task<IReadOnlyList<SettingAuditItem>> PlatformAuditAsync(CancellationToken ct)
+    {
+        await EnsurePlatformAdminAsync(ct);
+        var rows = await _db.PlatformAudit.AsNoTracking().OrderByDescending(a => a.ChangedAtUtc).ThenBy(a => a.Id).Take(AuditLimit).ToListAsync(ct);
+        var names = (await _members.GetActiveMembersAsync(ct)).ToDictionary(m => m.UserId, m => m.DisplayName);
+        var labels = SettingsCatalog.All.ToDictionary(d => d.Key, d => d.Label);
+        return rows.Select(r => new SettingAuditItem(
+            r.Key,
+            labels.GetValueOrDefault(r.Key, r.Key),
+            r.OldValue,
+            r.NewValue,
+            r.ChangedAtUtc,
+            r.ChangedBy is { } id ? names.GetValueOrDefault(id, "Platform yöneticisi") : null)).ToList();
     }
 
     private async Task<bool> IsPlatformAdminAsync(CancellationToken ct)

@@ -102,6 +102,10 @@ internal static partial class SettingsCatalog
             "Sertifikanın bitmesine bu kadar gün kaldığında \"SSL sertifikası bitiyor\" tetikleyicisi çalışır (her sertifika için bir kez). Aksiyon Merkezi'ndeki SSL bulguları ayrı ve sabit eşiklerle (30 ve 7 gün) çalışır.",
             SettingType.Int, SettingScope.Agency, "30", 1, 90, "gün"),
 
+        new(SettingKeys.DomainsExpiryWarningDays, Notifications, "Alan adı bitiş uyarısı (Akış Stüdyosu)",
+            "Alan adı kaydının bitmesine bu kadar gün kaldığında \"Alan adı bitiyor\" tetikleyicisi çalışır (her bitiş tarihi için bir kez). Aksiyon Merkezi'ndeki alan adı bulguları ayrı ve sabit eşiklerle çalışır.",
+            SettingType.Int, SettingScope.Agency, "30", 1, 90, "gün"),
+
         new(SettingKeys.AutomationMaxRunsPerHour, Automation, "Akış başına saatlik çalışma sınırı",
             "Bir akış saatte en fazla bu kadar çalışır; fazlası \"Sınır aşıldı\" olarak kaydedilir (olay fırtınalarına karşı koruma).",
             SettingType.Int, SettingScope.Agency, "30", 1, 500, "çalışma/saat"),

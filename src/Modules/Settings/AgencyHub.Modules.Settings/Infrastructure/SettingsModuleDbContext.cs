@@ -21,6 +21,8 @@ internal sealed class SettingsModuleDbContext : TenantAwareDbContext
 
     public DbSet<SettingAuditEntry> Audit => Set<SettingAuditEntry>();
 
+    public DbSet<PlatformSettingAuditEntry> PlatformAudit => Set<PlatformSettingAuditEntry>();
+
     protected override void ConfigureModel(ModelBuilder modelBuilder)
     {
         modelBuilder.HasDefaultSchema(Schema);
@@ -42,6 +44,17 @@ internal sealed class SettingsModuleDbContext : TenantAwareDbContext
             b.Property(x => x.OldValue).HasMaxLength(AgencySettingValue.ValueMaxLength);
             b.Property(x => x.NewValue).HasMaxLength(AgencySettingValue.ValueMaxLength);
             b.HasIndex(x => new { x.AgencyId, x.ChangedAtUtc });
+        });
+
+        // Global table (no AgencyId): platform changes are not any agency's data.
+        modelBuilder.Entity<PlatformSettingAuditEntry>(b =>
+        {
+            b.ToTable("PlatformSettingAudit");
+            b.HasKey(x => x.Id);
+            b.Property(x => x.Key).HasMaxLength(AgencySettingValue.KeyMaxLength).IsRequired();
+            b.Property(x => x.OldValue).HasMaxLength(AgencySettingValue.ValueMaxLength);
+            b.Property(x => x.NewValue).HasMaxLength(AgencySettingValue.ValueMaxLength);
+            b.HasIndex(x => x.ChangedAtUtc);
         });
 
         // Global table (no AgencyId): the platform administrator's defaults and bounds.

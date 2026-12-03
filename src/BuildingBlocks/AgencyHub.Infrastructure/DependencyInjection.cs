@@ -55,6 +55,13 @@ public static class DependencyInjection
     {
         services.AddOptions<Files.FileStorageOptions>().BindConfiguration(Files.FileStorageOptions.SectionName);
         services.TryAddSingleton<Files.IFileStore, Files.DiskFileStore>();
+
+        // Optional antivirus (ClamAV): with Storage:Antivirus:Host set, every form attachment is scanned before it is stored.
+        services.AddOptions<Files.AntivirusOptions>().BindConfiguration(Files.AntivirusOptions.SectionName);
+        services.TryAddSingleton<Files.IMalwareScanner>(sp =>
+            string.IsNullOrWhiteSpace(sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<Files.AntivirusOptions>>().Value.Host)
+                ? new Files.NoScanner()
+                : new Files.ClamdScanner(sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<Files.AntivirusOptions>>()));
         return services;
     }
 

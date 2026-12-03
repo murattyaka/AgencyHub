@@ -243,6 +243,25 @@ public sealed class FlowControlTests
         Assert.Throws<InvalidOperationException>(() => late.Decide(true, Guid.NewGuid(), "Murat", null, now.AddDays(2)));
     }
 
+    [Fact]
+    public void A_result_field_cannot_be_used_before_the_step_that_fills_it()
+    {
+        // Used first: always empty, so the editor asks for the producing step to come before.
+        var early = DefinitionValidator.Validate(Lead(Task("Devam: {{createdTaskTitle}}"), Task("Ana görev")));
+        Assert.Contains(early, e => e.Path == "actions[0].title" && e.Message.Contains("createdTaskTitle", StringComparison.Ordinal));
+
+        // The step's own result is not there yet either.
+        Assert.Contains(DefinitionValidator.Validate(Lead(Task("{{createdTaskTitle}}"))), e => e.Path == "actions[0].title");
+
+        // After the producer (even across a wait, and inside a branch path) it is fine.
+        Assert.Empty(DefinitionValidator.Validate(Lead(Task("Ana görev"), Wait("1", "Hours"), Task("Devam: {{createdTaskTitle}} · son tarih {{createdTaskDue}}"))));
+        Assert.Empty(DefinitionValidator.Validate(Lead(Task("Ana görev"), Branch(Rule("source", "Website"), then: [Task("Yol: {{createdTaskTitle}}")], @else: []))));
+
+        // Another step type does not fill it, and a branch condition counts as a use.
+        Assert.Contains(DefinitionValidator.Validate(Lead(Wait("1", "Hours"), Task("{{emailRecipientCount}} alıcı"))), e => e.Path == "actions[1].title");
+        Assert.Contains(DefinitionValidator.Validate(Lead(Branch(Rule("createdTaskTitle", "x"), then: [Task("a")], @else: []))), e => e.Path == "actions[0].conditions");
+    }
+
     // ---- Helpers ----------------------------------------------------------------------------------
 
     private static WorkflowDefinition Lead(params ActionDefinition[] actions) =>
